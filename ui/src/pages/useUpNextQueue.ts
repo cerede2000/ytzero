@@ -52,6 +52,14 @@ export function useUpNextQueue({ currentVideoId, direction, navigate, queue }: {
     if (prefetched) setVideo(prefetched);
   }, [prefetched]);
 
+  // Running on through a list starts each entry where it begins; a feed hands
+  // you a video you may well have left part-way through, and that position is
+  // still yours.
+  const queueState = useCallback(
+    () => queue ? { state: { playbackQueue: queue, fromStart: isContinuousPlaylistQueue(queue) } } : undefined,
+    [queue],
+  );
+
   const playPrefetched = useCallback(() => {
     if (!prefetched) return;
     navigate(`/watch/${prefetched.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
