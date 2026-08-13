@@ -6,6 +6,7 @@ import { api, SB_CATEGORIES } from "../api";
 import { preferredSubtitle, subtitleLanguageLabel } from "../subtitleLanguages";
 import { useI18n } from "../i18n";
 import SubtitlePicker from "./SubtitlePicker";
+import { useMediaRelease } from "./useMediaRelease";
 import { downloadScreenshotCanvas, type PlayerScreenshotFormat } from "../playerScreenshot";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
 import { audioEnhanceActive, readAudioEnhanceMode, writeAudioEnhanceMode, type AudioEnhanceMode } from "../playerAudioEnhanceMode";
@@ -181,6 +182,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const playbackSrc = compatibility ? compatibilitySrc! : src;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  useMediaRelease(videoRef);
   const barRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
   const touchTapTimerRef = useRef<number | null>(null);
