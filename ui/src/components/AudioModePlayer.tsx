@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { LoaderCircle, Pause, Play, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { api } from "../api";
+import { audioStallStep, bufferedSecondsAhead, initialAudioStallState } from "../audioStallWatch";
 import { installInitialAudioPlaybackUnlock } from "../audioPlaybackUnlock";
 import { useI18n } from "../i18n";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
@@ -17,6 +18,7 @@ import "./AudioModePlayer.css";
 const VOLUME_KEY = "localPlayerVolume";
 const MUTED_KEY = "localPlayerMuted";
 const MAX_RETRY_ATTEMPTS = 3;
+const STALL_SAMPLE_MS = 1_000;
 
 function fmtTime(seconds: number): string {
   const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
