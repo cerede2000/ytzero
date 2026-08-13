@@ -19,6 +19,7 @@ const VOLUME_KEY = "localPlayerVolume";
 const MUTED_KEY = "localPlayerMuted";
 const MAX_RETRY_ATTEMPTS = 3;
 const STALL_SAMPLE_MS = 1_000;
+const STALL_NUDGE_SECONDS = 0.01;
 
 function fmtTime(seconds: number): string {
   const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
