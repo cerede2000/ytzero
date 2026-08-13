@@ -9,7 +9,7 @@ import { Toast } from "../components/ui";
 import { DeArrowProvider } from "../dearrow";
 import { ENHANCE_CONFIGURATION_ELEMENT_ID, serializeEnhanceConfiguration } from "../enhanceBridge";
 import { splitNavItems } from "../nav";
-import type { PlaybackQueueContext } from "../playbackQueue";
+import type { PlaybackQueueContext, PlayOptions } from "../playbackQueue";
 import { AppNameContext } from "../useDocumentTitle";
 import AppBootstrap from "./AppBootstrap";
 import AppSidebar from "./AppSidebar";
@@ -41,7 +41,7 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
   useSidebarVisibility(location.pathname);
   useRemoteNavigationBindings(useMemo(() => resolveShortcutBindings(preferences.appSettings?.keyboard_shortcuts), [preferences.appSettings?.keyboard_shortcuts]));
 
-  const play = useCallback((video: Video, playbackQueue?: PlaybackQueueContext) => navigate(
+  const play = useCallback((video: Video, playbackQueue?: PlaybackQueueContext, options?: PlayOptions) => navigate(
     `/watch/${video.video_id}`,
     { state: { playbackQueue, watchPreview: createWatchRoutePreview(video) } },
   ), [navigate]);

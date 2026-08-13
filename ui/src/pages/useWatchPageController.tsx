@@ -380,7 +380,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   } = useWatchPlaybackPosition({
     sourceKey: directProgressive ? "progressive" : "hls",
     audioActive, id, membersOnlyNotice, playerKind, playerRef,
-    privateVideoNotice, sharedStartSeconds, video,
+    privateVideoNotice, sharedStartSeconds, startFromBeginning, video,
   });
   const currentPlaybackSeconds = useCallback(() => resolveShareTimestamp(
     playerKind === "youtube" && !audioActive && Date.now() - (enhancePlayerStateRef.current?.updatedAt ?? 0) < 2_500
