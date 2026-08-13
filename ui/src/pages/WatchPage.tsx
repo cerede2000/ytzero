@@ -311,7 +311,7 @@ export default function WatchPage() {
                 />
               ) : playerKind === "stream" && video ? (
                 <LocalPlayer
-                  key={`${video.video_id}-native-${sharedStartSeconds}`}
+                  key={`${video.video_id}-player-${sharedStartSeconds}`}
                   ref={playerRef}
                   fullscreenRef={playerWrapRef}
                   live
@@ -351,7 +351,7 @@ export default function WatchPage() {
                 />
               ) : (playerKind === "local" || playerKind === "direct") && video ? (
                 <LocalPlayer
-                  key={`${video.video_id}-native-${sharedStartSeconds}`}
+                  key={`${video.video_id}-player-${sharedStartSeconds}`}
                   ref={playerRef}
                   fullscreenRef={playerWrapRef}
                   hls={video.local_source !== 1 && playerKind === "direct" && !directProgressive}

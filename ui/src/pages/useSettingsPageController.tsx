@@ -223,6 +223,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [subColor, setSubColor] = useState("#ffffff");
   const [subBg, setSubBg] = useState(75);
   const [playerQuality, setPlayerQuality] = useState("auto");
+  const [playerDefaultSource, setPlayerDefaultSource] = useState("youtube");
   const [playerSpeed, setPlayerSpeed] = useState("1");
   const [playerSpeedOptions, setPlayerSpeedOptions] = useState<string[]>([]);
   const [watchAutoplayOnLoad, setWatchAutoplayOnLoad] = useState(false);
@@ -524,6 +525,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setSubColor(r.settings.player_sub_color || "#ffffff");
       setSubBg(Number.isFinite(Number(r.settings.player_sub_bg)) ? Number(r.settings.player_sub_bg) : 75);
       setPlayerQuality(r.settings.player_quality);
+      setPlayerDefaultSource(r.settings.player_default_source || "youtube");
       setPlayerSpeed(r.settings.player_speed ?? "1");
       setWatchAutoplayOnLoad(r.settings.watch_autoplay_on_load === "1");
       setPlayerSpeedOptions(parseCustomPlaybackSpeeds(r.settings.player_speed_options));
@@ -1466,6 +1468,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     playerCc,
     playerHl,
     playerQuality,
+    playerDefaultSource,
     playerSpeed,
     playerSpeedOptions,
     watchAutoplayOnLoad,
@@ -1523,6 +1526,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     setPlayerCc,
     setPlayerHl,
     setPlayerQuality,
+    setPlayerDefaultSource,
     setPlayerSpeed,
     setPlayerSpeedOptions,
     setWatchAutoplayOnLoad,

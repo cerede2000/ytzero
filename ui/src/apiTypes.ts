@@ -278,6 +278,7 @@ export interface AppSettings {
   player_sub_color: string;
   player_sub_bg: string;
   player_quality: string;
+  player_default_source: string;
   player_speed: string;
   watch_autoplay_on_load: string;
   player_speed_options: string;
