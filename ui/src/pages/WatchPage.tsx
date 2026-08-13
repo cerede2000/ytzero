@@ -60,6 +60,7 @@ import WatchChapterPanel from "../components/watch/WatchChapterPanel";
 import WatchVideoDescription from "../components/watch/WatchVideoDescription";
 import WatchPlaylistPanel from "../components/watch/WatchPlaylistPanel";
 import WatchPlayerModeToggle from "../components/watch/WatchPlayerModeToggle";
+import WatchStreamUpgrade from "../components/watch/WatchStreamUpgrade";
 import WatchRestrictedPlayer from "../components/watch/WatchRestrictedPlayer";
 import WatchLiveChat, { type WatchLiveChatPlacement } from "../components/watch/WatchLiveChat";
 import { useMediaQuery } from "../useMediaQuery";
@@ -78,6 +79,8 @@ export default function WatchPage() {
   const videoCardActionConfig = useAppliedVideoCardActionConfig();
   const showSchedulingRow = videoCardActionConfig.actions.some((action) => action.id === "schedule" && !action.hidden);
   const showSessionQueueAction = videoCardActionConfig.actions.some((action) => action.id === "sessionQueue" && !action.hidden);
+  // Overlay buttons fade with the native player's own control bar.
+  const [playerControlsVisible, setPlayerControlsVisible] = useState(true);
   // The controller derives the effective active state from video/profile/room
   // eligibility before it decides whether to mount the iframe.
   const controller = useWatchPageController(audioMode);
@@ -272,6 +275,17 @@ export default function WatchPage() {
               videoLabel={t("playerAudioModeExit")}
               onToggle={(active) => { capturePlaybackPosition(); setAudioMode(active); }}
             />
+            {playerKind === "stream" && video && !audioActive && !watchTogetherTransportLocked && (
+              <WatchStreamUpgrade
+                downloading={downloadStatus === "queued" || downloadStatus === "downloading"}
+                percent={backgroundDownload.percent}
+                visible={playerControlsVisible}
+                downloadLabel={t("playerUpgradeHd")}
+                cancelLabel={t("playerStayInStream")}
+                onDownload={requestDownload}
+                onCancel={cancelOrRemoveDownload}
+              />
+            )}
             <div
               ref={playerWrapRef}
               className={`watch-player${audioActive ? " watch-player--audio" : ""}${usingLocal ? " watch-player--local" : ""}${watchTogetherTransportLocked ? " watch-player--transport-locked" : ""}`}
