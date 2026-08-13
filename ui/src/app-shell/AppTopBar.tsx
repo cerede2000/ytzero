@@ -51,15 +51,11 @@ export default function AppTopBar({
   const seasonalLogoTheme = useSeasonalLogoTheme();
   const seasonal = incognito ? null : seasonalLogoTheme; // incognito keeps its own logo
   const location = useLocation();
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
   const [solid, setSolid] = useState(window.scrollY > 8);
   const [feedRefreshing, setFeedRefreshing] = useState(false);
   const feedRefreshStartedAtRef = useRef(0);
   const feedRefreshFinishTimerRef = useRef<number | null>(null);
   const scrollAfterFeedRefreshRef = useRef(false);
-
-  useEffect(() => setQ(params.get("q") ?? ""), [params]);
 
   useEffect(() => {
     const onScroll = () => setSolid(window.scrollY > 8);
