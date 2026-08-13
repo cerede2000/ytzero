@@ -332,6 +332,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     isLocal: matchingVideo?.local_source === 1,
     embeddable: matchingVideo?.embeddable,
     isLive: matchingVideo?.live_status === "live" || matchingVideo?.live_status === "upcoming",
+    isUpcoming: matchingVideo?.live_status === "upcoming",
     downloadStatus,
     localMediaSource: matchingVideo?.local_media_source,
     playerSource,
@@ -343,6 +344,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     watchMode,
     streamingEnabled,
     keepStreamingAfterDownload: downloadReadyToReload,
+    defaultSource: settings?.player_default_source === "stream" ? "stream" : "youtube",
+    iframeFallback,
   });
   const downloadFeedbackKind = downloadReadyToReload ? "ready" : downloadRequestError || downloadStatus === "error" ? "error" : downloadStatus === "downloading" ? "downloading" : "queued";
   const downloadFeedbackVisible = downloadReadyToReload || downloadRequestError || downloadStatus === "queued" || downloadStatus === "downloading" || downloadStatus === "error";
@@ -529,7 +532,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     setSourceChoice("remote");
   }, []);
 
-  useEffect(() => { setSkipStreaming(false); }, [id]);
+  useEffect(() => { setSkipStreaming(false); setIframeFallback(false); }, [id]);
 
   // Leave the experimental stream: fall back to whatever the viewer's configured
   // player would be (download-wait / ask / YouTube — or the local file if the

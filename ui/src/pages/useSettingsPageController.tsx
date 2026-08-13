@@ -228,6 +228,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [subBg, setSubBg] = useState(75);
   const [playerQuality, setPlayerQuality] = useState("auto");
   const [audioTrack, setAudioTrack] = useState<AudioTrackPreference>("dubbed");
+  const [playerDefaultSource, setPlayerDefaultSource] = useState("youtube");
   const [playerSpeed, setPlayerSpeed] = useState("1");
   const [playerSpeedOptions, setPlayerSpeedOptions] = useState<string[]>([]);
   const [watchAutoplayOnLoad, setWatchAutoplayOnLoad] = useState(false);
@@ -531,6 +532,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setSubBg(Number.isFinite(Number(r.settings.player_sub_bg)) ? Number(r.settings.player_sub_bg) : 75);
       setPlayerQuality(r.settings.player_quality);
       setAudioTrack(normalizeAudioTrackPreference(r.settings.audio_track));
+      setPlayerDefaultSource(r.settings.player_default_source || "youtube");
       setPlayerSpeed(r.settings.player_speed ?? "1");
       setWatchAutoplayOnLoad(r.settings.watch_autoplay_on_load === "1");
       setPlayerSpeedOptions(parseCustomPlaybackSpeeds(r.settings.player_speed_options));
@@ -1482,6 +1484,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     playerHl,
     audioTrack,
     playerQuality,
+    playerDefaultSource,
     playerSpeed,
     playerSpeedOptions,
     watchAutoplayOnLoad,
@@ -1540,6 +1543,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     setPlayerHl,
     setAudioTrack,
     setPlayerQuality,
+    setPlayerDefaultSource,
     setPlayerSpeed,
     setPlayerSpeedOptions,
     setWatchAutoplayOnLoad,

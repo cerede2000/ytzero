@@ -19,6 +19,7 @@ export function shouldLatchCompletedDownload(
 export function resolvePlayerKind(input: {
   hasVideo: boolean;
   isLive: boolean;
+  isUpcoming?: boolean;
   downloadStatus: string | null;
   isLocal?: boolean;
   embeddable?: number | null;
@@ -32,6 +33,11 @@ export function resolvePlayerKind(input: {
   watchMode: WatchSourceMode;
   streamingEnabled: boolean;
   keepStreamingAfterDownload: boolean;
+  // "youtube" = embed first (drop to the direct stream only if it can't play);
+  // "stream" = the experimental stream first. Defaults to "youtube".
+  defaultSource?: "youtube" | "stream";
+  // The YouTube embed reported it can't play (embedding disabled / unavailable).
+  iframeFallback?: boolean;
 }): PlayerKind {
   // Local-channel media must never route through a YouTube or yt-dlp source.
   if (input.hasVideo && input.isLocal) return "local";
@@ -54,12 +60,19 @@ export function resolvePlayerKind(input: {
   // video is unavailable, while streaming will take over as soon as it does.
   if (!input.hasVideo && streamEligible) return "loading";
   if (input.hasVideo && input.childDownloadsOnly) return "blocked";
-  // Experimental: play-while-downloading. Holds the stream while the file is
-  // still downloading; the viewer can still fall back to YouTube (which flips
-  // sourceChoice / playerSource and skips this branch).
-  if (canStream) return "stream";
+  // A video with no muxed/progressive format routes here (sourceChoice "wait") to
+  // download-and-play; checked first so it works whichever default is set.
   if (input.hasVideo && input.sourceChoice === "wait") return "waiting";
-  if (input.hasVideo && input.watchMode === "download" && input.sourceChoice !== "remote") return "waiting";
+  // When streaming applies, the default source decides: "stream" opens on the
+  // stream; "youtube" (default) uses the embed and only drops to a stream when
+  // the embed can't play (iframeFallback). With streaming off, the watchMode
+  // preference below takes over.
+  if (canStream) {
+    if ((input.defaultSource ?? "youtube") === "stream") return "stream";
+    if (input.iframeFallback) return "stream";
+    return "youtube";
+  }
+  if (input.hasVideo && input.watchMode === "download" && input.sourceChoice !== "youtube") return "waiting";
   if (input.hasVideo && input.watchMode === "ask" && input.sourceChoice === "undecided") return "choice";
   if (input.hasVideo && (input.embeddable === 0 || (!remoteForcedToYouTube && (input.directFallback || (wantsRemote && input.defaultPlayer === "direct"))))) return "direct";
   return "youtube";

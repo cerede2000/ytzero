@@ -283,6 +283,7 @@ export interface AppSettings {
   player_quality: string;
   audio_track: AudioTrackPreference;
   video_title: import("../../shared/videoTitlePreference").VideoTitlePreference;
+  player_default_source: string;
   player_speed: string;
   watch_autoplay_on_load: string;
   player_speed_options: string;
