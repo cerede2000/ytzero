@@ -38,6 +38,8 @@ export function resolvePlayerKind(input: {
   defaultSource?: "youtube" | "stream";
   // The YouTube embed reported it can't play (embedding disabled / unavailable).
   iframeFallback?: boolean;
+  // Audio mode is wanted but the loaded video it is judged against is not here yet.
+  audioModePending?: boolean;
 }): PlayerKind {
   // Local-channel media must never route through a YouTube or yt-dlp source.
   if (input.hasVideo && input.isLocal) return "local";
