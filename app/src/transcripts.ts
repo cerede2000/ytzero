@@ -5,7 +5,7 @@ import { downloadCookiesConfigured, ytdlpCommand } from "./downloadConfig";
 import { log } from "./logger";
 import { TranscriptCache } from "./transcriptCache";
 import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
-import { POT_PROVIDER_ARGS } from "./ytdlpPotProvider";
+import { potArgsFor } from "./ytdlpPotProvider";
 
 export type TranscriptFailure = "not_found" | "timeout" | "ytdlp_missing" | "rate_limited" | "unavailable";
 
@@ -76,7 +76,7 @@ async function fetchTranscriptFresh(userId: number, videoId: string, language: s
       "--write-subs",
       "--write-auto-subs",
       "--sub-langs", language,
-      ...POT_PROVIDER_ARGS,
+      ...potArgsFor(cookiesConfigured),
       "--sub-format", "vtt",
       "-o", join(directory, "transcript.%(ext)s"),
       `https://www.youtube.com/watch?v=${videoId}`,
