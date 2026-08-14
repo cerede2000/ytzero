@@ -82,6 +82,16 @@ const WatchAirPlayControl = lazy(() => import("../components/watch/WatchAirPlayC
 const castSupported = TV_PLAYBACK_ENABLED && window.isSecureContext && "chrome" in window;
 const airPlaySupported = TV_PLAYBACK_ENABLED && "WebKitPlaybackTargetAvailabilityEvent" in window;
 
+/**
+ * Something to look at while there is no row yet. The identifier alone names
+ * the thumbnail, which is better than a black rectangle for as long as an
+ * import takes.
+ */
+function panelBackdrop(thumbnail: string | undefined, videoId: string | undefined): string {
+  if (thumbnail) return img(thumbnail);
+  return videoId ? img(`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`) : "";
+}
+
 export default function WatchPage() {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [audioMode, setAudioMode] = useProfileAudioMode();
@@ -455,6 +465,12 @@ export default function WatchPage() {
                         </Button>
                       ) : null}
                       {childRequestError && <p className="wp-panel-sub wp-panel-error">{t("childDownloadRequestFailed")}</p>}
+                    </div>
+                  )}
+                  {playerKind === "loading" && (
+                    <div className="wp-panel-content" aria-busy="true">
+                      <LoaderCircle className="spin" size={30} />
+                      {!video && <p className="wp-panel-sub">{t("watchImportingVideo")}</p>}
                     </div>
                   )}
                   {playerKind === "choice" && (
