@@ -71,6 +71,7 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
       "--print", "urls",
       "--print", "%(ext)s",
       "--print", "%(http_headers)j",
+      ...POT_PROVIDER_ARGS,
     ];
     if (signal.aborted) return { source: null, anonymousRefused: false };
 

@@ -101,6 +101,7 @@ export function createDownloadLiveAudioStreaming(dependencies: DownloadLiveAudio
       "--ignore-config", "--no-playlist", "--no-warnings",
       "-f", await formatSelector(userId),
       "--get-url",
+      ...POT_PROVIDER_ARGS,
     ];
     if (signal.aborted) return null;
     await youtubeTraffic.acquire();
