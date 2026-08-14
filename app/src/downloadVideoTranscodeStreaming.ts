@@ -172,7 +172,7 @@ export function createDownloadVideoTranscodeStreaming(dependencies: DownloadVide
       "--print", "%(duration)s",
       "--print", "%(fps)s",
       "--print", "urls",
-      ...POT_PROVIDER_ARGS,
+      ...potArgsFor(downloadCookiesConfigured(userId)),
     ];
     if (downloadCookiesConfigured(userId)) args.push("--cookies", downloadCookiesFile(userId));
     if (signal?.aborted) return null;
