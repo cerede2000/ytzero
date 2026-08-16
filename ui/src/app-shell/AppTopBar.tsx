@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Menu, Play, RefreshCw } from "lucide-react";
 import type { ProfilePermissions } from "../api";
 import { emit, subscribe } from "../events";
+import PlayQueueMenu from "../components/PlayQueueMenu";
 import ProfileMenu from "../components/ProfileMenu";
 import AppSearchBox from "../components/AppSearchBox";
 import { useI18n } from "../i18n";
