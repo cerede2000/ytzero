@@ -25,6 +25,14 @@ describe("playback context adjacency", () => {
     expect(adjacentFromPlaybackOrder(["a", "b", "c"], "b", "history", "oldest")).toBe("a");
   });
 
+  test("hands back the entry before when it is asked for by name", () => {
+    for (const kind of ["user-playlist", "channel-playlist", "history"] as const) {
+      expect(adjacentFromPlaybackOrder(["a", "b", "c"], "b", kind, "previous")).toBe("a");
+      expect(adjacentFromPlaybackOrder(["a", "b", "c"], "a", kind, "previous")).toBeNull();
+      expect(adjacentFromPlaybackOrder(["a", "b", "c"], "missing", kind, "previous")).toBeNull();
+    }
+  });
+
   test("lists upcoming videos nearest first in the autoplay direction", () => {
     const ids = ["a", "b", "c", "d", "e"];
     expect(upcomingFromPlaybackOrder(ids, "b", "user-playlist", "oldest", 2)).toEqual(["c", "d"]);
