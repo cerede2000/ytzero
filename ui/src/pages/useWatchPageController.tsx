@@ -802,7 +802,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
         if (r.video.external && r.video.local_source !== 1 && r.related.length === 0) {
           api.videoInfo(id, true)
             .then(() => api.video(id))
-            .then((r2) => { if (!cancelled) setRelated(r2.related); })
+            .then((r2) => { if (!cancelled) setRelated(withSuggestions(r2.related, r2.related_external)); })
             .catch(() => {});
         }
       })
@@ -819,7 +819,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
               return api.video(id).then((full) => {
                 if (cancelled) return;
                 setVideo(full.video);
-                setRelated(full.related);
+                setRelated(withSuggestions(full.related, full.related_external));
                 setMissingVideoId(null);
                 setVideoInfo(null);
                 recordVisit();
