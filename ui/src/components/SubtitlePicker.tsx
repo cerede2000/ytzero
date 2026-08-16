@@ -65,7 +65,7 @@ export default function SubtitlePicker({
     <div className="lp-sub-menu-wrap">
       <FloatingPopover
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => { setOpen(next); if (next) onOpen?.(); }}
         align="end"
         className="lp-sub-menu"
         trigger={
@@ -105,8 +105,10 @@ export default function SubtitlePicker({
             >
                 {language.label}
               </MenuItem>
-            ))}
-            {available.length === 0 && <MenuItem disabled>{t("subtitlesNoneAvailable")}</MenuItem>}
+            )}
+            {!discovering && subtitles.length === 0 && (
+              <MenuItem disabled>{t("subtitlesNone")}</MenuItem>
+            )}
           </Menu>
           </ScrollArea>
           {onRefresh && <div className="lp-sub-refresh">
