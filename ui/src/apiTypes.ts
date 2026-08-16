@@ -405,7 +405,7 @@ export interface SearchResult {
   title: string;
   thumbnail: string;
   duration: string;
-  channelId: string;
+  channelId: string | null;
   channelTitle: string;
   channelAvatar: string | null;
   viewCount: number | null;
@@ -413,10 +413,7 @@ export interface SearchResult {
   watched: number;
   watch_position: number | null;
   watch_duration: number | null;
-  bucket: Bucket | null;
-  download_status: DownloadStatus | null;
-  downloads_enabled: boolean;
-  downloads_allowed: boolean;
+  download_status?: DownloadStatus | null;
 }
 export type LiveChatBadge = "owner" | "moderator" | "verified" | "member";
 export type LiveChatMessageKind = "message" | "paid" | "membership" | "system";
