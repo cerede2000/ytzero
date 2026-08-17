@@ -202,6 +202,7 @@ export default function WatchPage() {
     privateVideoNotice,
     queue,
     related,
+    relatedFromYoutube,
     refreshSuggestions,
     refreshingSuggestions,
     reload,
