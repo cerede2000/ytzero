@@ -6,7 +6,6 @@ import { audioStallStep, bufferedSecondsAhead, initialAudioStallState } from "..
 import { installInitialAudioPlaybackUnlock } from "../audioPlaybackUnlock";
 import { useI18n } from "../i18n";
 import { mediaPlaybackState } from "../mediaSessionState";
-import { reportAudioDiagnostic } from "../audioDiagnostics";
 import { img } from "../img";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
 import { mediaPlaybackState } from "../mediaSessionState";
@@ -422,24 +421,6 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
     setSourceRevision((revision) => revision + 1);
   }, [live, onReload, retryRemoteSource, videoId]);
   useAudioStallRecovery({ audioRef, enabled: !live && status === "ready", rebuild: rebuildStalledSource });
-
-  // What the page is doing when the screen goes off and comes back — the one
-  // moment the controls are lost, and the one this cannot be watched during.
-  useEffect(() => {
-    if (live) return;
-    const report = () => {
-      const audio = audioRef.current;
-      reportAudioDiagnostic("visibility", videoId, {
-        playing: Boolean(audio && !audio.paused && !audio.ended),
-        currentTime: Math.round(audio?.currentTime ?? 0),
-        readyState: audio?.readyState ?? -1,
-        sessionState: (("mediaSession" in navigator) && navigator.mediaSession.playbackState) || "unknown",
-        hasMetadata: Boolean(("mediaSession" in navigator) && navigator.mediaSession.metadata),
-      });
-    };
-    document.addEventListener("visibilitychange", report);
-    return () => document.removeEventListener("visibilitychange", report);
-  }, [live, videoId]);
 
   // System-level controls keep the same <audio> element alive on the lock
   // screen; the custom controls below only replace its on-page chrome.
