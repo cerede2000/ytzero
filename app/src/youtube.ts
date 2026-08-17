@@ -1096,7 +1096,7 @@ async function fetchVideoInfoAnonymously(videoId: string, userId?: number): Prom
     if (!res.ok) throw new Error(`YouTube fetch failed (${res.status})`);
     const html = await res.text();
     if (options.related) {
-      options.related.videos = relatedVideosFromWatchPage(extractVariable(html, "ytInitialData"));
+      options.related.videos = relatedVideosFromWatchPage(extractVariable(html, "ytInitialData"), 40, options.language ?? "en");
     }
     const pr = extractVariable(html, "ytInitialPlayerResponse");
     result = videoInfoFromPlayerResponse(videoId, pr);
