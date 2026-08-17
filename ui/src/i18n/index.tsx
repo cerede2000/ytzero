@@ -5,6 +5,7 @@ import { en } from "./locales/en";
 import type { I18nKey, Language, Locale } from "./types";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, parseAppTimestamp } from "../dateTime";
 import { subscribe } from "../events";
+import { timeAgoParts } from "../publishedAge";
 import { localeFormats } from "./localeFormats";
 import { LANGUAGE_CODES, LOCALE_TAGS, normalizeLanguage as normalizeLanguageCode, UI_LANGUAGES } from "../../../shared/uiLanguages";
 import { isPublicSharePath } from "../publicSharePath";
