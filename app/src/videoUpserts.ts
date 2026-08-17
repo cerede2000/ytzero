@@ -55,5 +55,7 @@ export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
     embeddable = COALESCE(excluded.embeddable, videos.embeddable),
     is_private = 0,
     is_unavailable = 0,
+    -- An answer that did not carry it leaves what was known standing.
+    embeddable = COALESCE(excluded.embeddable, videos.embeddable),
     availability_checked_at = datetime('now')
 `;
