@@ -136,6 +136,12 @@ export function parseChannelLiveInfo(html: string): LiveInfo | null {
   const isUpcoming = /"isUpcoming"\s*:\s*true/.test(html);
   const isLiveNow = !isUpcoming && /"isLive"\s*:\s*true/.test(html);
   if (!isLiveNow && !isUpcoming) return null;
+  // A channel's /live slot is held by its next scheduled stream, and a stream
+  // that was never going to happen holds it for good: this page canonicalised
+  // to a stream scheduled for July 2016 and still announced as upcoming ten
+  // years later. Reported as active, it is re-announced on every refresh — so
+  // the demotion that clears finished streams can never reach it.
+  if (isUpcoming && isAbandonedSchedule(html.match(/"scheduledStartTime"\s*:\s*"?(\d+)"?/)?.[1])) return null;
 
   const titleMatch = html.match(/<meta name="title" content="([^"]*)"/);
   const scheduledStartTime = html.match(/"scheduledStartTime"\s*:\s*"?(\d{10,13})"?/)?.[1];
@@ -1039,7 +1045,7 @@ export function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo
     ?.offlineSlate?.liveStreamOfflineSlateRenderer?.scheduledStartTime;
   const liveStatus: VideoInfo["liveStatus"] = vd.isLive === true
     ? "live"
-    : scheduledStart || pr?.playabilityStatus?.status === "LIVE_STREAM_OFFLINE"
+    : (scheduledStart || pr?.playabilityStatus?.status === "LIVE_STREAM_OFFLINE") && !isAbandonedSchedule(scheduledStart)
       ? "upcoming"
       : vd.isLiveContent === true
         ? "was_live"
