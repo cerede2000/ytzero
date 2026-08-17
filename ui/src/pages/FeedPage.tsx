@@ -3,6 +3,7 @@ import "./FeedPage.css";
 import { emit, subscribe } from "../events";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock, Eye, Inbox, Plus, RefreshCw, Upload } from "lucide-react";
+import { isShort } from "../shortVideos";
 import { api, type Bucket, type Channel, type Tag, type Video } from "../api";
 import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
