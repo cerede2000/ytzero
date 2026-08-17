@@ -202,6 +202,8 @@ export default function WatchPage() {
     privateVideoNotice,
     queue,
     related,
+    refreshSuggestions,
+    refreshingSuggestions,
     reload,
     reloadDownloadedPlayer,
     requestChildDownload,
