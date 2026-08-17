@@ -214,7 +214,7 @@ function isSubscriberText(text: string): boolean {
 }
 
 function isVideoCountText(text: string): boolean {
-  return /\b(videos?|film(?:y|ów)?)\b/i.test(text) || /vidéos?/i.test(text);
+  return /\b(vid(?:e|é)os?|film(?:y|ów)?)\b/i.test(text);
 }
 
 function isViewCountText(text: string): boolean {
@@ -759,6 +759,9 @@ function collectChannelTabVideos(data: any, out: ScrapedVideo[], seen: Set<strin
     seen.add(r.videoId);
     const viewStr =
       r?.viewCountText?.simpleText ?? r?.viewCountText?.runs?.[0]?.text ?? "";
+    // "12K views" and "12 k vues" are both twelve thousand; stripping every
+    // non-digit made them both twelve.
+    const viewNum = parseCompactCount(viewStr, libraryLanguage()) ?? NaN;
     out.push({
       videoId: r.videoId,
       title: decodeHtmlEntities(r.title?.runs?.[0]?.text ?? r.title?.simpleText ?? ""),
