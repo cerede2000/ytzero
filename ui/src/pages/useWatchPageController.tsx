@@ -843,6 +843,9 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
               return api.video(id).then((full) => {
                 if (cancelled) return;
                 setVideo(full.video);
+                // The import has just created the row, so the visit has
+                // somewhere to point now.
+                recordVisit(id);
                 if (suggestionsFor.current !== id) setRelated(withSuggestions(full.related, full.related_external));
                 setRelatedPending(Boolean(full.related_pending));
                 setMissingVideoId(null);
