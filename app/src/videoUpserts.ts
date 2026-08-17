@@ -47,6 +47,9 @@ export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
     published_at = CASE WHEN excluded.published_at IS NOT NULL AND excluded.published_at != '' THEN excluded.published_at ELSE videos.published_at END,
     published_at_approximate = CASE WHEN excluded.published_at IS NOT NULL AND excluded.published_at != '' THEN 0 ELSE videos.published_at_approximate END,
     live_status = excluded.live_status,
+    -- A settled format replaces an unknown one; an unknown one never replaces
+    -- a settled one, because failing to check is not evidence of anything.
+    is_short = COALESCE(excluded.is_short, videos.is_short),
     views = COALESCE(excluded.views, videos.views),
     duration = CASE
       WHEN excluded.live_status IN ('live', 'upcoming') THEN NULL
