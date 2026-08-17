@@ -20,7 +20,8 @@ describe("RSS video upsert", () => {
         members_only INTEGER NOT NULL DEFAULT 0,
         is_private INTEGER NOT NULL DEFAULT 0,
         is_unavailable INTEGER NOT NULL DEFAULT 0,
-        availability_checked_at TEXT
+        availability_checked_at TEXT,
+        embeddable INTEGER
       );
       INSERT INTO videos (video_id, channel_id, title, members_only, is_unavailable)
       VALUES ('unlock-me', 'channel', 'Members preview', 1, 1);
@@ -73,7 +74,8 @@ describe("direct video info upsert", () => {
         embeddable INTEGER,
         is_private INTEGER NOT NULL DEFAULT 0,
         is_unavailable INTEGER NOT NULL DEFAULT 0,
-        availability_checked_at TEXT
+        availability_checked_at TEXT,
+        embeddable INTEGER
       );
       INSERT INTO videos
         (video_id, channel_id, title, description, thumbnail, live_status, status, duration, external)
@@ -139,7 +141,8 @@ describe("direct video info upsert", () => {
         embeddable INTEGER,
         is_private INTEGER NOT NULL DEFAULT 0,
         is_unavailable INTEGER NOT NULL DEFAULT 0,
-        availability_checked_at TEXT
+        availability_checked_at TEXT,
+        embeddable INTEGER
       );
     `);
 

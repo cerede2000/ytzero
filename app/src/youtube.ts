@@ -1006,7 +1006,7 @@ export async function fetchVideoCreators(videoId: string, userId?: number): Prom
 const VIDEO_INFO_TTL = 10 * 60_000;
 const videoInfoCache = new AsyncTtlCache<VideoInfo>({ ttlMs: VIDEO_INFO_TTL });
 
-function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo {
+export function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo {
   const vd = pr?.videoDetails;
   if (!vd?.videoId) {
     // Surface why YouTube withheld the video: a stripped player response with
