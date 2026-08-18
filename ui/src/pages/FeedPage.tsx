@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import "./FeedPage.css";
 import { emit, subscribe } from "../events";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Clock, Eye, Inbox, Plus, RefreshCw, Upload } from "lucide-react";
 import { isShort } from "../shortVideos";
 import { api, type Bucket, type Channel, type Tag, type Video } from "../api";
@@ -270,11 +270,28 @@ export default function FeedPage({
   const loadInProgress = useCallback(() =>
     api.inProgress().then((r) => setInProgress(shelfVideosAfterFeedback(r.videos, cardFeedbackRef.current).filter((video) => video.is_short !== 1))).catch(console.error), []);
 
+  const loadDailymotionInProgress = useCallback(async () => {
+    try {
+      const [{ providers }, held] = await Promise.all([api.searchProviders(), api.dailymotionContinue()]);
+      const provider = providers.find((candidate) => candidate.id === "dailymotion") ?? null;
+      setDailymotionProvider(provider);
+      // A profile that may not be offered the provider is not offered its
+      // shelf either: the gate is the registry's, not this page's to repeat.
+      const now = Date.now();
+      setDailymotionInProgress(provider
+        ? held.videos.map((video) => videoFromDailymotion(video, held.progress[video.videoId] ?? null, now))
+        : []);
+    } catch {
+      setDailymotionInProgress([]);
+    }
+  }, []);
+
   useEffect(() => {
     loadTags();
     loadQueued();
     loadInProgress();
-  }, [loadTags, loadQueued, loadInProgress]);
+    void loadDailymotionInProgress();
+  }, [loadTags, loadQueued, loadInProgress, loadDailymotionInProgress]);
 
   const loadSubscriptionState = useCallback(() => {
     setSubscriptionStateLoading(true);
@@ -540,9 +557,18 @@ export default function FeedPage({
                   */}
                   <VideoCard
                     video={v}
-                    onPlay={(video) => onPlay(video, video.playback_context ?? inProgressQueue)}
+                    provider={provider ?? undefined}
+                    readOnly={Boolean(provider)}
+                    onPlay={(video) => (provider
+                      ? navigate(providerPath(provider.watchPath, video.video_id))
+                      : onPlay(video, video.playback_context ?? inProgressQueue))}
                     onChanged={handleInProgressChanged}
                     onRemoveFromContinue={(videoId) => {
+                      if (provider) {
+                        setDailymotionInProgress((current) => current.filter((video) => video.video_id !== videoId));
+                        api.forgetDailymotionProgress(videoId).catch(() => { void loadDailymotionInProgress(); });
+                        return;
+                      }
                       setInProgress((current) => current.filter((video) => video.video_id !== videoId));
                       api.clearProgress(videoId).catch(() => loadInProgress());
                     }}
