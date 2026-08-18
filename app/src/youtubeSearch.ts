@@ -18,6 +18,18 @@ interface YoutubeSearchDependencies {
 
 export { parseAbbreviatedCount };
 
+/**
+ * Who a walk belongs to.
+ *
+ * A signed-in search is ranked for that account, so a walk made with one
+ * reader's jar must never answer another's question, nor the anonymous one.
+ * The key is the reader, never the cookie: it is compared, held in memory and
+ * potentially logged, and a credential has no business in any of that.
+ */
+export function walkKey(query: string, reader: number | null): string {
+  return `${reader ?? "personne"}\u0000${query}`;
+}
+
 export function createYoutubeSearch(dependencies: YoutubeSearchDependencies) {
   const {
     requestHeaders,
