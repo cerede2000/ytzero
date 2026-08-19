@@ -44,7 +44,7 @@ const lineLimits: Record<string, number> = {
   "ui/src/app-shell/sidebarVisibility.ts": 30,
   "ui/src/app-shell/useAppPreferences.ts": 115,
   "ui/src/app-shell/useAppToast.ts": 23,
-  "ui/src/app-shell/useNavigationActivity.ts": 54,
+  "ui/src/app-shell/useNavigationActivity.ts": 53,
   "ui/src/app-shell/usePluginRoutes.ts": 43,
   "ui/src/app-shell/useProfileSession.ts": 63,
   "ui/src/pages/SettingsPage.tsx": 1343,
@@ -75,7 +75,7 @@ const lineLimits: Record<string, number> = {
   "app/src/schema.sql": 786,
   "app/src/portableBackup.ts": 668,
   "app/src/portableArchive.ts": 76,
-  "ui/src/pages/SettingsPage.css": 1071,
+  "ui/src/pages/SettingsPage.css": 1015,
 };
 
 // Locale modules are typed message catalogs: every product string legitimately
