@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS channels (
 CREATE TABLE IF NOT EXISTS videos (
   video_id     TEXT PRIMARY KEY,
   channel_id   TEXT NOT NULL REFERENCES channels(channel_id) ON DELETE CASCADE,
+  -- What a reader here is shown, which is not always what the uploader wrote:
+  -- YouTube translates a title into the language it is asked in, and this
+  -- library is kept in one language. See title_original.
   title        TEXT NOT NULL DEFAULT '',
   -- Uploader title from RSS/player/oEmbed, independent of translated display title.
   uploader_title TEXT,

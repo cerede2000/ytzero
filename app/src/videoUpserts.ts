@@ -62,3 +62,40 @@ export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
     embeddable = COALESCE(excluded.embeddable, videos.embeddable),
     availability_checked_at = datetime('now')
 `;
+
+/**
+ * What a channel sync knows, which is both titles at once.
+ *
+ * The channel page is fetched in the language the library is kept in and
+ * answers in it; the feed beside it never translates. So the page settles what
+ * is shown and the feed settles what the uploader wrote, and the passes that
+ * come later can tell a rename from a translation without asking anybody.
+ */
+export const CHANNEL_SYNC_VIDEO_UPSERT_SQL = `
+    INSERT INTO videos (video_id, channel_id, title, title_original, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(video_id) DO UPDATE SET
+      -- The channel page is read in the library's language and answers in it,
+      -- so its title is the one to show. The feed's is the uploader's own, and
+      -- goes where the passes that never translate can compare against it.
+      title = excluded.title,
+      title_original = COALESCE(excluded.title_original, videos.title_original),
+      thumbnail = CASE WHEN TRIM(excluded.thumbnail) != '' THEN excluded.thumbnail ELSE videos.thumbnail END,
+      published_at = CASE
+        WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at
+        WHEN excluded.published_at_approximate = 0 THEN excluded.published_at
+        ELSE COALESCE(videos.published_at, excluded.published_at)
+      END,
+      published_at_approximate = CASE
+        WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at_approximate
+        WHEN excluded.published_at_approximate = 0 THEN 0
+        WHEN videos.published_at IS NULL OR videos.published_at = '' THEN 1
+        ELSE videos.published_at_approximate
+      END,
+      members_only = excluded.members_only,
+      views = COALESCE(excluded.views, videos.views),
+      duration = COALESCE(excluded.duration, videos.duration),
+      is_private = 0,
+      is_unavailable = 0,
+      availability_checked_at = datetime('now')
+  `;
