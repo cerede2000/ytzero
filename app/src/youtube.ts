@@ -941,6 +941,7 @@ export const {
 
 export interface VideoInfo {
   videoId: string;
+  /** What a reader here should see: the translated title when there is one. */
   title: string;
   /** Uploader's own title, independent of YouTube's localized page heading. */
   uploaderTitle: string;
@@ -1025,6 +1026,30 @@ export async function fetchVideoCreators(videoId: string, userId?: number): Prom
 
 const VIDEO_INFO_TTL = 10 * 60_000;
 const videoInfoCache = new AsyncTtlCache<VideoInfo>({ ttlMs: VIDEO_INFO_TTL });
+
+/**
+ * The title YouTube shows a reader in the language it was asked in.
+ *
+ * The player response carries what the uploader wrote and nothing else, so a
+ * Japanese video is a Japanese title there even when YouTube is showing every
+ * French viewer a French one. The translated title is on the page beside it,
+ * in the block the watch page draws its heading from — which is the title this
+ * library should keep, since it is the one the reader would have seen had they
+ * opened the video on YouTube.
+ *
+ * Nothing is invented: no translation, no answer.
+ */
+export function localisedTitleFromInitialData(initialData: any): string | null {
+  const contents = initialData?.contents?.twoColumnWatchNextResults?.results?.results?.contents;
+  if (!Array.isArray(contents)) return null;
+  for (const item of contents) {
+    const runs = item?.videoPrimaryInfoRenderer?.title?.runs;
+    if (!Array.isArray(runs)) continue;
+    const title = runs.map((run: any) => (typeof run?.text === "string" ? run.text : "")).join("").trim();
+    if (title) return title;
+  }
+  return null;
+}
 
 export function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo {
   const vd = pr?.videoDetails;
