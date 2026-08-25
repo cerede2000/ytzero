@@ -13,7 +13,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { parseVideoDurationSeconds } from "../components/VideoCard";
 import { img } from "../img";
-import { resolvePlayerKind, shouldFallbackToDirectStream, shouldLatchCompletedDownload, type WatchSourceMode } from "./watchPlayerMode";
+import { resolvePlayerKind, shouldLatchCompletedDownload, type WatchSourceMode } from "./watchPlayerMode";
 import { normalizeSponsorSegments } from "../sponsorblock";
 import { markYouTubeUrl } from "../youtubeUrl";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat } from "../playerScreenshot";
@@ -179,7 +179,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     childCanRequestDownload: boolean;
     downloadWatchMode: WatchSourceMode;
     experimentalStreaming: boolean;
-    defaultPlayer: "youtube" | "direct";
   }>({
     ready: false,
     downloadsEnabled: false,
@@ -188,7 +187,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     childCanRequestDownload: false,
     downloadWatchMode: "youtube",
     experimentalStreaming: false,
-    defaultPlayer: "youtube",
   });
   const {
     ready: playbackPolicyReady,
@@ -198,7 +196,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     childCanRequestDownload,
     downloadWatchMode,
     experimentalStreaming,
-    defaultPlayer,
   } = playbackPolicy;
   const [childDownloadRequest, setChildDownloadRequest] = useState<ChildOwnDownloadRequest | null>(null);
   const [childRequesting, setChildRequesting] = useState(false);
@@ -234,7 +231,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   // "auto" plays the local file when one exists; "youtube" forces the iframe.
   const [playerSource, setPlayerSource] = useState<"auto" | "youtube">("auto");
   // watch_source_mode = "ask"/"download": what the viewer decided for THIS video.
-  const [sourceChoice, setSourceChoice] = useState<"undecided" | "remote" | "wait">("undecided");
+  const [sourceChoice, setSourceChoice] = useState<"undecided" | "youtube" | "wait">("undecided");
   // Current position of the experimental stream, so the handoff to the local
   // file (once the background download finishes) resumes at the same spot.
   // The viewer left the experimental stream for their configured player.
@@ -347,7 +344,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
         if (configuredMode === "ask" || configuredMode === "download") downloadWatchMode = configuredMode;
       }
       const experimentalStreaming = downloadsEnabled && Number(downloadConfig?.settings.experimental_streaming) === 1;
-      const defaultPlayer = downloadConfig?.settings.default_player === "direct" ? "direct" : "youtube";
       if (cancelled) return;
       setPrefetchCount(downloadsEnabled ? Number(downloadConfig?.settings.prefetch_next_playlist_video) || 0 : 0);
       setDownloadSubtitleLanguages(subtitleLanguages);
@@ -359,7 +355,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
         childCanRequestDownload: !!(childStatus?.is_child && childStatus.can_request_download),
         downloadWatchMode,
         experimentalStreaming,
-        defaultPlayer,
       });
     })();
     return () => { cancelled = true; };
@@ -380,8 +375,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     downloadStatus,
     localMediaSource: matchingVideo?.local_media_source,
     playerSource,
-    defaultPlayer,
-    directFallback,
     playbackPolicyReady,
     childDownloadsOnly,
     sourceChoice,
@@ -427,7 +420,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   });
   const audioActive = audioModeRequested && audioModeAvailable;
   // Both "local" and "stream" render the LocalPlayer component (same layout).
-  const usingLocal = !audioActive && (playerKind === "local" || playerKind === "stream" || playerKind === "direct") && !membersOnlyNotice && (playerKind === "direct" || !privateVideoNotice);
+  const usingLocal = !audioActive && (playerKind === "local" || playerKind === "stream") && !membersOnlyNotice && !privateVideoNotice;
   const sharedTimestamp = Number(new URLSearchParams(location.search).get("t"));
   const sharedStartSeconds = Number.isFinite(sharedTimestamp) ? Math.max(0, Math.floor(sharedTimestamp)) : 0;
   const {
@@ -584,8 +577,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
   const chooseYouTube = useCallback(() => {
     setYoutubeAutoplayBlocked(false);
-    setDirectFallback(false);
-    setSourceChoice("remote");
+    setSourceChoice("youtube");
   }, []);
 
   useEffect(() => { setSkipStreaming(false); setIframeFallback(false); }, [id]);
@@ -840,7 +832,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
           api.videoInfo(id)
             .then((r) => {
               if (cancelled) return;
-              if (!r.info) return;
               setVideoInfo(r.info);
               // Video was just inserted as external — fetch the full Video object
               return api.video(id).then((full) => {

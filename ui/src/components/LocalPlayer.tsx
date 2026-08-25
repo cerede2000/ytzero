@@ -285,7 +285,6 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   // ---------- subtitles ----------
   const trackRef = useRef<HTMLTrackElement>(null);
   const [subs, setSubs] = useState<VideoSubtitle[]>([]);
-  const [availableSubs, setAvailableSubs] = useState<AvailableSubtitle[]>([]);
   const [subLang, setSubLang] = useState<string | null>(null);
   const [subLoading, setSubLoading] = useState<string | null>(null);
   const [subError, setSubError] = useState<string | null>(null);
@@ -319,7 +318,6 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     api.videoSubtitles(videoId).then((r) => {
       if (cancelled) return;
       setSubs(r.subtitles);
-      setAvailableSubs(r.available);
       if (!ccDefaultOn || !ccDefaultLang) return;
       const initial = preferredSubtitle(r.subtitles, ccDefaultLang);
       if (initial) {
@@ -402,7 +400,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     }
     const preferred = preferredSubtitle(subs, ccDefaultLang)?.lang ?? subs[0]?.lang ?? availableSubs[0]?.lang ?? null;
     if (preferred) void pickSubLang(preferred);
-  }, [availableSubs, ccDefaultLang, pickSubLang, subLang, subs]);
+  }, [ccDefaultLang, pickSubLang, subLang, subs]);
   const changeSubtitleSize = (direction: -1 | 1) => {
     const next = Math.min(48, Math.max(12, subStyle.size + direction * 2));
     if (next !== subStyle.size) onSubtitleSizeChange?.(next);
@@ -1028,7 +1026,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             kind="subtitles"
             src={activeSub.url}
             srcLang={activeSub.lang}
-            label={activeSub.label ?? subtitleLanguageLabel(activeSub.lang)}
+            label={subtitleLanguageLabel(activeSub.lang)}
             default
             onLoad={() => { setSubLoading((loading) => loading === activeSub.lang ? null : loading); setSubError(null); }}
             onError={() => { setSubLoading((loading) => loading === activeSub.lang ? null : loading); setSubError(activeSub.lang); }}
