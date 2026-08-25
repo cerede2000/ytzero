@@ -18,7 +18,7 @@ import { manualScheduleIsDue, nextScheduleOccurrenceMs, parseManualRefreshSchedu
 import { liveStatusChanged, resolveActiveLivestreams, type StoredLiveStatus } from "./liveStatus";
 import { channelSyncJobIsRunning } from "./channelSyncRuntime";
 import { isYouTubeRateLimitError } from "./youtubeRateLimit";
-import { CHANNEL_SYNC_VIDEO_UPSERT_SQL, RSS_VIDEO_UPSERT_SQL } from "./videoUpserts";
+import { CHANNEL_SYNC_VIDEO_UPSERT_SQL, localisedTitleUpdates, RSS_VIDEO_UPSERT_SQL } from "./videoUpserts";
 import { syncChannelVideoAvailability } from "./videoAvailabilitySync";
 import { isYouTubeRefusal, videoInfoRefusalQuiet, YouTubeRefusingError } from "./youtubeRefusalQuiet";
 import { inferIsShortFromMetadata, shortCheckRetryInterval } from "./shortClassification";
