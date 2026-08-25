@@ -66,7 +66,6 @@ import WatchRestrictedPlayer from "../components/watch/WatchRestrictedPlayer";
 import WatchLiveChat, { type WatchLiveChatPlacement } from "../components/watch/WatchLiveChat";
 import { useMediaQuery } from "../useMediaQuery";
 import { colonDurationToSeconds, formatWatchTime } from "./watchRuntime";
-import { resolveWatchAudioSources } from "./watchAudioMode";
 import { useWatchPageController } from "./useWatchPageController";
 import WatchPlayerFeedback from "./WatchPlayerFeedback";
 import { useProfileAudioMode } from "../audioModePreference";
@@ -315,12 +314,7 @@ export default function WatchPage() {
               <div ref={ytWrapRef} className="watch-player-yt" hidden={!youtubeMounted} tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
               {audioActive && video ? (
                 <Suspense fallback={null}>
-                  <AudioModePlayer {...resolveWatchAudioSources({
-                    videoId: video.video_id,
-                    liveStatus: video.live_status,
-                    downloadStatus: video.download_status,
-                    localMediaSource: video.local_media_source,
-                  })}
+                  <AudioModePlayer
                     key={`${video.video_id}-${video.live_status}-audio-${sharedStartSeconds}`}
                     ref={playerRef}
                     // A downloaded video plays its own file here too: the
@@ -343,7 +337,7 @@ export default function WatchPage() {
                     onNext={canPlayNextVideo ? playNextVideo : undefined} onPrevious={canPlayPreviousVideo ? playPreviousVideo : undefined}
                   />
                 </Suspense>
-              ) : (membersOnlyNotice || (privateVideoNotice && playerKind !== "direct")) && video ? (
+              ) : (privateVideoNotice || membersOnlyNotice) && video ? (
                 <WatchRestrictedPlayer
                   kind={privateVideoNotice ? "private" : "members"}
                   thumbnailUrl={videoThumbnail(video.thumbnail)}
@@ -392,7 +386,7 @@ export default function WatchPage() {
                   }}
                   onSubtitleSizeChange={changeSubtitleSize}
                 />
-              ) : (playerKind === "local" || playerKind === "direct") && video ? (
+              ) : playerKind === "local" && video ? (
                 <LocalPlayer
                   key={`${video.video_id}-player-${sharedStartSeconds}`}
                   ref={playerRef}
