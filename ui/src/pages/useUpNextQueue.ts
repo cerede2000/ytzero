@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { api, type Video } from "../api";
 import type { PlaybackQueueContext } from "../playbackQueue";
+import { isContinuousPlaylistQueue } from "../playlistPlayback";
 import { sessionPlayQueueItems } from "../sessionPlayQueue";
 
 type Direction = "oldest" | "newest";
