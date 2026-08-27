@@ -1731,6 +1731,9 @@ export const ru: Locale = {
     "watchUnavailableRetry": "Повторить",
     "searchEverySource": "Все источники",
     "searchExternalResults": "Результаты",
+    "cardPlay": "Смотреть",
+    "cardPlayAudio": "Слушать",
+    "playlistReorderHint": "Перетащите, чтобы изменить порядок",
   },
   buckets: {
     "today": "Сегодня",
