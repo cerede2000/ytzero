@@ -29,7 +29,8 @@ import Tooltip from "./Tooltip";
 import { VideoThumbnail, watchProgress } from "./VideoThumbnail";
 import { BUCKET_ICONS, VideoScheduleActions } from "./VideoScheduleActions";
 import { VideoCardPlaylistAction } from "./VideoCardPlaylistAction";
-import { profileAudioModeEnabled } from "../audioModePreference";
+import { profileAudioModeEnabled, rememberProfileAudioMode } from "../audioModePreference";
+import { playInOtherMode } from "../cardPlayback";
 import { rememberedProfileId } from "../profilePreference";
 import { SessionPlayQueueAction } from "./SessionPlayQueueAction";
 import { Badge } from "./ui";
@@ -641,17 +642,21 @@ export function VideoCard({
     if (actionPreview && id !== "schedule") return actionPreview.renderAction(id);
     switch (id) {
       case "play": {
-        // The overlay covers the thumbnail, so the way in is covered by the
-        // actions: this is that way back. It opens the video exactly as the
-        // thumbnail does, in the mode this profile last chose — the icon says
-        // which, so nobody has to press it to find out.
-        const label = t(audioModeRemembered ? "cardPlayAudio" : "cardPlay");
+        // The thumbnail already opens the video in the mode this profile last
+        // chose, so this offers the other one: headphones while watching, the
+        // picture back while listening. The icon is the mode you get, not the
+        // one you are in.
+        const label = t(audioModeRemembered ? "cardPlay" : "cardPlayAudio");
         return <Tooltip key={id} text={label} portal>
           <button
             className="action-btn"
             aria-label={label}
-            onClick={(event) => { event.preventDefault(); event.stopPropagation(); onPlay(video); }}
-          >{audioModeRemembered ? <Headphones /> : <Play />}</button>
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setAudioModeRemembered(playInOtherMode(video, audioModeRemembered, (audio) => rememberProfileAudioMode(rememberedProfileId(), audio), onPlay));
+            }}
+          >{audioModeRemembered ? <Play /> : <Headphones />}</button>
         </Tooltip>;
       }
       case "sessionQueue":
