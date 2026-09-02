@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { configureLibraryLanguageProvider, libraryLanguage } from "./libraryLanguage";
+import { panelLanguage } from "./relatedVideoText";
 import { database } from "./database";
 import { canDelegateProfileAdmins, isChildLockEnabled } from "./adminAuthority";
 import { getSetting, GLOBAL_SETTING_KEYS } from "./db";
