@@ -7,6 +7,7 @@ import { discoveryRecommendations, dismissDiscoveryRecommendation, recommendatio
 import { validYouTubeVideoId } from "../youtubeComments";
 import { childDownloadsOnly, childHidesLive, childLocalOnly, isChildUser, isParentLocked } from "../childTime";
 import { followedExists, profileVideoOwnershipExists, shortsUiVisibilitySql } from "../feedQuery";
+import { profileDownloadsEnabled } from "../downloadConfig";
 import { getDeArrowBranding } from "../dearrow";
 import { log } from "../logger";
 import { ageMs, CHAPTERS_DB_TTL, CREATORS_DB_TTL } from "../routeCache";
