@@ -11,6 +11,7 @@ import { rememberedProfileId } from "../profilePreference";
 import { PlaylistIcon } from "../components/PlaylistIcon";
 import { IconButton, Input, LocalToast } from "../components/ui";
 import { filterPlaylistsByName } from "../playlistSearch";
+import SidebarPlaylistPlay from "./SidebarPlaylistPlay";
 import "./SidebarPlaylists.css";
 
 export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {

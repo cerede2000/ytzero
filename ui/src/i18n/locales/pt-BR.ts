@@ -1717,10 +1717,7 @@ export const ptBR: Locale = {
     "watchUnavailableRetry": "Tentar novamente",
     "searchEverySource": "Todas as fontes",
     "searchExternalResults": "Resultados",
-    "cardPlay": "Reproduzir",
-    "cardPlayAudio": "Ouvir",
     "playlistReorderHint": "Arraste para reordenar",
-    "cardPlayOther": "Reproduzir no outro modo",
   },
   buckets: {
     "today": "Hoje",
