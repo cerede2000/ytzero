@@ -110,7 +110,7 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
       const lines = stdout.trim().split(/\r?\n/).filter(Boolean);
       const url = safeGoogleVideoUrl(lines[0] ?? "");
       const extension = lines[1] ?? "m4a";
-      const httpHeaders = askingHeadersOnly(parseYtdlpHttpHeaders(lines[2] ?? ""));
+      const httpHeaders = parseYtdlpHttpHeaders(lines[2] ?? "");
       if (!url || !httpHeaders) {
         reportFailure("missing_or_rejected_url");
         return { source: null, anonymousRefused: false };
