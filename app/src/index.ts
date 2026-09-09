@@ -117,20 +117,9 @@ const mode = deploymentMode(databaseConfig.engine);
 await startClusterHeartbeat();
 await startAppEventRelay({ cleanup: mode.backgroundTasks });
 if (mode.backgroundTasks) {
-<<<<<<< HEAD
-  // Timers created here inherit the context: every scheduled YouTube request
-  // is paced by the adaptive budget, leaving headroom for interactive use.
+  provisionManagedYtdlp();
   runAsBackgroundYouTubeTraffic(startScheduler);
   await runAsBackgroundYouTubeTraffic(startDownloader);
-  // Also schedules an immediate drain of the TubeArchivist watched outbox.
-=======
-  // Before anything asks for it: the downloader, the transcripts and every
-// yt-dlp path read the same configured location, and on a fresh volume that
-// location is empty until somebody writes it.
-provisionManagedYtdlp();
-startScheduler();
-  await startDownloader();
->>>>>>> f6ca7c76 (Move our layers onto the implementations upstream now has)
   scheduleTubeArchivistSync(true);
 } else {
   log.info("scheduler.disabled", { variable: "YTZERO_BACKGROUND_TASKS", database: databaseConfig.engine });

@@ -1,11 +1,8 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { database, databaseConfig } from "./database";
-<<<<<<< HEAD
 import { videoTitleSql } from "./videoTitleSql";
-=======
 import { potArgsFor } from "./ytdlpPotProvider";
->>>>>>> f6ca7c76 (Move our layers onto the implementations upstream now has)
 import { DB_PATH, getSetting, setSetting } from "./db";
 import { downloadCookieAttempts, downloadFormat, isAnonymousAddressRefusal, recordDownloadAttempt, renderDownloadOutputTemplate } from "./downloadStrategy";
 import { preferredAudioLanguage } from "./audioLanguage";
@@ -1325,8 +1322,7 @@ const {
   getLiveAudioPlaylist,
   getLiveAudioResource,
   isSegmentName,
-  invalidateAudioSources, primeAudioSource, retryAudioSource,
-  primeDirectVideoSource,
+  invalidateAudioSources, retryAudioSource,
   liveStreamEnabled,
   resetHlsScratch,
 } = createDownloadStreaming({

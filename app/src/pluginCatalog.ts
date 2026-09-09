@@ -375,6 +375,14 @@ export const PLUGINS: PluginManifest[] = [
     settingsScope: "global",
   },
   {
+    id: "search-suggest",
+    name: "Search suggestions",
+    version: "0.1.0",
+    description: "Completes what you type in the search box using YouTube's suggestion service.",
+    icon: "Search",
+    permissions: ["send:search-query"],
+  },
+  {
     id: "tubearchivist",
     name: "TubeArchivist",
     version: "0.1.0",
