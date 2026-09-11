@@ -22,6 +22,7 @@ import { AudioTrackSetting } from "./AudioTrackSetting";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
+import { PROFILE_PLAYER_LANGUAGE } from "../../../../shared/playerLanguage";
 const VideoCardSwipeSetting = lazy(() => import("./VideoCardSwipeSetting").then((module) => ({ default: module.VideoCardSwipeSetting })));
 const SeasonalScheduleSettings = lazy(() => import("./SeasonalScheduleSettings").then((module) => ({ default: module.SeasonalScheduleSettings })));
 const FeedBuilderSettings = (import.meta as ImportMeta & { env: { DEV: boolean } }).env.DEV

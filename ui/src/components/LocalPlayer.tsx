@@ -32,6 +32,7 @@ import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
+import { preferredSubtitle } from "../subtitlePreference";
 
 /** How often a player asks again for seek previews the server is still preparing (keeps them going while open). */
 const TRICKPLAY_RETRY_MS = 10_000;
