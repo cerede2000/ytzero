@@ -27,6 +27,7 @@ import {
 } from "./videoVodPlaylist";
 import type { DlSettings } from "./downloader";
 import { potArgsFor } from "./ytdlpPotProvider";
+import { audioLanguageFor, preferDubbedAudio } from "./audioTrackLanguage";
 
 interface DownloadVideoDirectStreamingDependencies {
   YTDLP: string;
