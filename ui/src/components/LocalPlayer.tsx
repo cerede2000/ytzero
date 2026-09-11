@@ -32,6 +32,7 @@ import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
+import { preferredSubtitle } from "../subtitlePreference";
 
 // The gear's menu stays out of the player chunk (public share pages load it too); until it arrives an inert gear holds its place.
 const PlayerSettingsMenu = lazy(() => import("./PlayerSettingsMenu"));
