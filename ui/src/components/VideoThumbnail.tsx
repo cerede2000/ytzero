@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { img, NO_VIDEO_THUMBNAIL, videoThumbnail, youtubeThumbnailFallback } from "../img";
+import { type ReactNode, useEffect, useState } from "react";
+import { img, NO_VIDEO_THUMBNAIL } from "../img";
+import { pendingRetry, shownThumbnail, thumbnailCandidates } from "../thumbnailFallback";
 import "./VideoThumbnail.css";
 
 export type VideoThumbnailVariant =
@@ -135,7 +136,8 @@ export function VideoThumbnail({
   const [retried, setRetried] = useState<readonly string[]>([]);
   const [painted, setPainted] = useState<string | null>(null);
   const candidates = thumbnailCandidates(src, fallbackSrc);
-  const wanted = candidates.find((candidate) => !failed.includes(candidate)) ?? candidates[0];
+  // Past the last candidate, the placeholder upstream draws for a missing image.
+  const wanted = candidates.find((candidate) => !failed.includes(candidate)) ?? NO_VIDEO_THUMBNAIL;
   /*
    * A card that already shows something never blinks through empty.
    *
@@ -184,7 +186,7 @@ export function VideoThumbnail({
         loading={loading}
         draggable={draggable}
         onLoad={() => setPainted(shown)}
-        onError={() => setFailed((previous) => previous.includes(shown) ? previous : [...previous, shown])}
+        onError={() => { if (shown !== NO_VIDEO_THUMBNAIL) setFailed((previous) => previous.includes(shown) ? previous : [...previous, shown]); }}
       />
       {children}
       <PlaybackIndicator watched={watched} progress={progress} />
