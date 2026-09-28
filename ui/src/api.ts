@@ -278,7 +278,6 @@ export const api = {
   pinDownload: (id: string, pinned: boolean, profileId?: number) =>
     http<{ ok: true; download: VideoDownload | null }>(`/videos/${id}/download/pin${profileId ? `?profile_id=${profileId}` : ""}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   streamUrl: (id: string) => `/api/videos/${id}/stream`,
-  directStreamUrl: (id: string) => `/api/videos/${id}/direct-stream`,
   directHlsUrl: (id: string) => `/api/videos/${id}/direct-hls/index.m3u8`,
   hlsUrl: (id: string) => `/api/videos/${id}/hls/index.m3u8`,
   audioUrl: (id: string) => `/api/videos/${id}/audio`,

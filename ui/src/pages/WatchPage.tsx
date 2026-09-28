@@ -166,8 +166,7 @@ export default function WatchPage() {
     downloadsEnabled,
     dismissUpNextVideo,
     exitStreaming,
-    exitDirectStream,
-    directProgressive,
+
     goToUpNextVideo,
     handleEnded,
     id,

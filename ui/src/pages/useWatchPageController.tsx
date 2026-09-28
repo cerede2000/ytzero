@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shouldDriveYouTubePlayer } from "./watchPlayerDrive";
-import { embeddedCaptionVars } from "./embeddedCaptionVars";
 import confetti from "canvas-confetti";
 import { emit, emitToast, subscribe } from "../events";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
@@ -232,8 +231,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const [downloadReadyToReload, setDownloadReadyToReload] = useState(false);
   const [youtubeAutoplayBlocked, setYoutubeAutoplayBlocked] = useState(false);
   const [youtubeError, setYoutubeError] = useState<number | null>(null);
-  const [directFallback, setDirectFallback] = useState(false);
-  const [directProgressive, setDirectProgressive] = useState(false);
+
   const downloadPollGenerationRef = useRef(0);
   const downloadRequestInFlightRef = useRef<string | null>(null);
   // Path to the next playlist video, read by the player's onStateChange when a
@@ -415,7 +413,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     capturePlaybackPosition, playbackPositionVideoIdRef, playbackStartSeconds,
     progressRef, streamPositionRef,
   } = useWatchPlaybackPosition({
-    sourceKey: directProgressive ? "progressive" : "hls",
     audioActive, id, membersOnlyNotice, playerKind, playerRef,
     privateVideoNotice, resumeAtSeconds, sharedStartSeconds, startFromBeginning, video,
   });
@@ -437,6 +434,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
         : Math.min(48, Math.max(12, Number(rawSubtitleSize) || 19));
   // A channel can either inherit the profile preference, explicitly turn
   // captions off, or force one language. These values apply to both players.
+  const playerLanguage = resolvePlayerLanguage(settings?.player_hl, language);
   const captions = resolveWatchCaptions({
     channelMode: video?.channel_caption_mode,
     channelLanguage: video?.channel_caption_language,
@@ -578,22 +576,11 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     setSkipStreaming(true);
   }, [capturePlaybackPosition]);
 
-  const exitDirectStream = useCallback(() => {
-    capturePlaybackPosition();
-    if (!directProgressive) {
-      setDirectProgressive(true);
-      return;
-    }
-    setDirectFallback(false);
-    setPlayerSource("youtube");
-  }, [capturePlaybackPosition, directProgressive]);
 
   useEffect(() => {
     setYoutubeError(null);
   }, [id, playerKind]);
 
-  useEffect(() => { setDirectFallback(false); }, [id]);
-  useEffect(() => { setDirectProgressive(false); }, [id]);
 
   // Effective playback rate: per-channel override, else the global default.
   // Kept in a ref so the player effect can read it without re-creating the player.
@@ -1752,8 +1739,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     downloadSubtitleLanguages,
     downloadsEnabled,
     dismissUpNextVideo,
-    exitDirectStream,
-    directProgressive,
+
     exitStreaming,
     goToUpNextVideo,
     handleEnded,

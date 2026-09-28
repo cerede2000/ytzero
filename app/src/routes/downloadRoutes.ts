@@ -188,6 +188,7 @@ api.post("/downloads/cookies", async (c) => {
     saveDownloadCookies(uid, await file.text());
     invalidateYouTubeCookieHealth(uid);
     invalidateAudioSources(uid);
+    invalidateDirectVideoSources(uid);
     return c.json(await youtubeCookieHealth(uid));
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
@@ -200,6 +201,7 @@ api.delete("/downloads/cookies", async (c) => {
   removeDownloadCookies(uid);
   invalidateYouTubeCookieHealth(uid);
   invalidateAudioSources(uid);
+  invalidateDirectVideoSources(uid);
   return c.json({ configured: false, recognition: "unknown" as const, checked_at: null });
 });
 
