@@ -575,7 +575,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
   ): Promise<
     | { kind: "ok"; indexed: IndexedSource }
     | { kind: "unsupported" }
-    | { kind: "failed" }
+    | { kind: "failed"; reason: IndexFailure; status?: number }
   > {
     let requestedBytes = INITIAL_INDEX_BYTES;
     let refusals = 0;
@@ -625,7 +625,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
         operation.dispose();
       }
     }
-    return { kind: "failed" };
+    return { kind: "failed", reason: signal.aborted ? "timeout" : "index_too_large" };
   }
 
   function generationFor(sources: DirectVideoSources, video: IndexedSource, audio: IndexedSource): string {
@@ -675,6 +675,12 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
       readIndex(sources.audio, signal, context),
     ]);
     if (signal.aborted || video.kind === "failed" || audio.kind === "failed") {
+      // Without this the only trace of a video that will not play is a 502 in
+      // the request log, which names neither the step nor the stream.
+      const failed = video.kind === "failed" ? { stream: "video" as const, ...video } : audio.kind === "failed" ? { stream: "audio" as const, ...audio } : null;
+      if (failed) log.warn("downloads.direct_stream_index_failed", {
+        userId, videoId, stream: failed.stream, reason: failed.reason, status: failed.status ?? null,
+      });
       // A refused signed URL must not poison every manifest retry for hours.
       const key = keyFor(userId, videoId);
       if (sourceCache.get(key)?.sources === resolution.sources) sourceCache.delete(key);
