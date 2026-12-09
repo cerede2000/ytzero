@@ -26,6 +26,7 @@ export interface Video {
   members_only: number;
   is_private: number;
   is_unavailable?: number;
+  /** 0 when the uploader forbids playback outside youtube.com; absent when unknown. */
   embeddable?: number | null;
   local_source?: number;
   live_status: "none" | "upcoming" | "live" | "was_live";
@@ -1257,13 +1258,4 @@ export interface ClusterStatus {
   summary: { online: number; workers: number; http: number };
   warnings: Array<"no_background_worker" | "multiple_background_workers" | "mixed_versions">;
   instances: ClusterInstance[];
-}
-
-/** What the settings screen may know about a profile's client token. */
-export interface InvidiousTokenState {
-  /** Whether this server speaks the dialect at all. */
-  enabled: boolean;
-  configured: boolean;
-  created_at: string | null;
-  last_used_at: string | null;
 }

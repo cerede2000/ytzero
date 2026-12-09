@@ -1,6 +1,5 @@
 import type { Context, Hono } from "hono";
 import { database } from "../database";
-import { log } from "../logger";
 import { childLocalOnly, isChildUser, recordWatchTick } from "../childTime";
 import { computeShowFrom } from "../scheduleTime";
 import { recordSchedulingSignal } from "../contentSignals";

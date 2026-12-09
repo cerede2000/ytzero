@@ -18,17 +18,11 @@ describe("DeArrow branding", () => {
     });
   });
 
-  test("keeps original titles and uses the untimed thumbnail when no trusted frame exists", () => {
+  test("keeps original titles and rejects negatively rated candidates", () => {
     expect(selectDeArrowBranding("video-id", {
       titles: [{ title: "Untrusted", original: false, votes: -1, locked: false }],
       thumbnails: [{ timestamp: null, original: true, votes: 4, locked: false }],
-    })).toEqual({ title: null, thumbnail: "https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=video-id" });
-  });
-  test("asks the thumbnail service for its default frame even with no branding entry", () => {
-    expect(selectDeArrowBranding("missing", undefined)).toEqual({
-      title: null,
-      thumbnail: "https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=missing",
-    });
+    })).toEqual({ title: null, thumbnail: `${THUMB}video-id` });
   });
 });
 

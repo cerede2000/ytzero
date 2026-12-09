@@ -485,7 +485,7 @@ describe("portable backup classification and restore", () => {
   test("exports only portable search-suggestion preferences and restores older payloads", async () => {
     const adapter = plugins.PLUGIN_BACKUP_ADAPTERS.find((item) => item.id === "search-suggest" && item.scope === "profile");
     if (!adapter) throw new Error("Search suggestions backup adapter is missing");
-    await plugins.setPluginSettings(1, "search-suggest", { language: "ja", limit: 8 });
+    await plugins.setPluginSettings(1, "search-suggest", { suggestion_language: "ja", suggestion_limit: 8 });
     const options = await backup.backupOptions();
     const zip = await backup.createPortableBackup({ preset: "configuration", profiles: [options.profiles[0].id] });
     const entries = backup.readPortableZip(zip);
@@ -495,11 +495,14 @@ describe("portable backup classification and restore", () => {
     const document: { plugins: Record<string, { schemaVersion: number; payload: unknown }> } = JSON.parse(decoder.decode(entries.get(section.path)!));
     expect(document.plugins["search-suggest"]).toEqual({ schemaVersion: 1, payload: { settings: { language: "ja", limit: 8 } } });
     expect(JSON.stringify(document)).not.toContain("suggestqueries");
-    await plugins.setPluginSettings(1, "search-suggest", { language: "en", limit: 3 });
+    await plugins.setPluginSettings(1, "search-suggest", { suggestion_language: "en", suggestion_limit: 3 });
     await adapter.restore(1, document.plugins["search-suggest"].payload);
-    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toEqual({ language: "ja", limit: 8 });
+    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toMatchObject({ suggestion_language: "ja", suggestion_limit: 8 });
+    // An archive of this fork from before the wire names were shared.
+    await adapter.restore(1, { settings: { suggestion_language: "de", suggestion_limit: 4 } });
+    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toMatchObject({ suggestion_language: "de", suggestion_limit: 4 });
     await adapter.restore(1, {});
-    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toEqual({ language: "auto", limit: 5 });
+    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toMatchObject({ suggestion_language: "auto", suggestion_limit: 10 });
   });
 
   test("restores downloads settings from backups created before downloads became a core feature", async () => {
@@ -831,6 +834,21 @@ describe("portable backup classification and restore", () => {
     expect(existsSync(resolve(avatarDir, "1.png"))).toBe(false);
     const restoredMetadata = await sharp(resolve(avatarDir, "1.webp")).metadata();
     expect({ format: restoredMetadata.format, width: restoredMetadata.width, height: restoredMetadata.height }).toEqual({ format: "webp", width: 256, height: 256 });
+  });
+  test("a video stored before uploader_title existed keeps its original title through a round trip", async () => {
+    const profile = (await backup.backupOptions()).profiles[0];
+    db.prepare("UPDATE videos SET title='Titre traduit', uploader_title=NULL, title_original='Legacy original' WHERE video_id='portable001'").run();
+    const zip = await backup.createPortableBackup({ preset: "full", profiles: [profile.id] });
+    const entries = backup.readPortableZip(zip);
+    const manifest = JSON.parse(decoder.decode(entries.get("manifest.json")!));
+    const section = manifest.sections.find((s: { id: string }) => s.id === "library.referenced-videos");
+    expect(decoder.decode(entries.get(section.path)!)).toContain('"uploader_title":"Legacy original"');
+    db.prepare("UPDATE videos SET uploader_title=NULL, title_original=NULL WHERE video_id='portable001'").run();
+    const analyzed = await backup.analyzePortableBackup(1, zip);
+    const mappings = { [profile.id]: { action: "merge" as const, targetProfileId: 1 } };
+    const plan = await backup.planPortableRestore(1, analyzed.sessionId, { mappings, sections: analyzed.manifest.sections.map((s) => s.id), strategy: "merge" });
+    await backup.commitPortableRestore(1, analyzed.sessionId, plan.planRevision);
+    expect(db.prepare("SELECT title, uploader_title FROM videos WHERE video_id='portable001'").get()).toEqual({ title: "Titre traduit", uploader_title: "Legacy original" });
   });
 });
 }

@@ -224,7 +224,7 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
       }
       return (await Promise.all([...channelIds].filter((channelId) => !channelId.startsWith("local:")).map((channelId) => database.prepare("SELECT channel_id, title, url, thumbnail, custom_title, auto_download_min_duration_override, manual_status, refresh_schedule_days, refresh_schedule_time FROM channels WHERE channel_id=?").get(channelId)))).filter(Boolean);
     }
-    case "library.referenced-videos": return (await Promise.all([...referenced].map((videoId) => database.prepare("SELECT video_id, channel_id, title, description, thumbnail, published_at, live_status, duration, external, uploader_title FROM videos WHERE video_id=?").get(videoId)))).filter(Boolean);
+    case "library.referenced-videos": return (await Promise.all([...referenced].map((videoId) => database.prepare("SELECT video_id, channel_id, title, description, thumbnail, published_at, live_status, duration, external, COALESCE(uploader_title, title_original) AS uploader_title FROM videos WHERE video_id=?").get(videoId)))).filter(Boolean);
     case "profile.settings": {
       const settings: Record<string, string> = {};
       for (const row of await database.prepare("SELECT key, value FROM user_settings WHERE user_id=?").all(uid) as any[]) {

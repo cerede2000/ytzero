@@ -361,120 +361,25 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
     ],
   },
   {
-    version: 118,
-    name: "video-embed-availability",
+    version: 100,
+    name: "bookmarks-per-video",
     schemaHashes: {
-      "app/src/schema.sql": "27d4e14b58f20d7c28b4319aa19ebe49bcf06bbbaeec7b96141e55abe18c18bc",
+      "app/src/schema.sql": "12df87aa9603815bf6917c518829129e2876a388c6603f4db2b1f2469416bcf7",
       "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/tubeArchivistSchema.sql": "30b7c3fc889aedc977e2e5cd834cfd48d9e51870530213433359ed24333e03a0",
+      "app/src/dailymotionSchema.sql": "6e43314a30a4f5038dfd3cc2f44df69dc48090be8c68be4315090846259cdc7a",
+      "app/src/invidiousSchema.sql": "4f77a9670470989f8822b8cc02cc36e073fa57edb20cd81804bf2af4ca3a415b",
     },
     sqlite: [
-      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
+      { kind: "sql", statement: "CREATE TABLE bookmarks_multi (id INTEGER PRIMARY KEY AUTOINCREMENT, portable_uuid TEXT NOT NULL UNIQUE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, video_id TEXT NOT NULL REFERENCES videos(video_id) ON DELETE CASCADE, position_seconds REAL NOT NULL DEFAULT 0 CHECK (position_seconds >= 0), description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')))" },
+      { kind: "sql", statement: "INSERT INTO bookmarks_multi SELECT id, portable_uuid, user_id, video_id, position_seconds, description, created_at, updated_at FROM bookmarks" },
+      { kind: "sql", statement: "DROP TABLE bookmarks" },
+      { kind: "sql", statement: "ALTER TABLE bookmarks_multi RENAME TO bookmarks" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_bookmarks_user_updated ON bookmarks(user_id, updated_at DESC, id DESC)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_bookmarks_video ON bookmarks(video_id)" },
     ],
     postgres: [
-      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
-    ],
-  },
-  {
-    version: 119,
-    name: "video-uploader-title",
-    schemaHashes: {
-      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
-      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
-    },
-    sqlite: [
-      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
-    ],
-    postgres: [
-      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
-    ],
-  },
-  {
-    version: 120,
-    name: "folder-backed-local-channels",
-    schemaHashes: {
-      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
-      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
-      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
-    },
-    sqlite: [
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, modified_at_ms INTEGER NOT NULL, UNIQUE(channel_id, file_name))" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
-    ],
-    postgres: [
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes BIGINT NOT NULL, modified_at_ms BIGINT NOT NULL, UNIQUE(channel_id, file_name))" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
-    ],
-  },
-  {
-    version: 121,
-    name: "download-rule-max-duration",
-    schemaHashes: {
-      "app/src/schema.sql": "e25fd93d4328f13fd40acb64ccac6e3e1119297cd678ced164217af7d5139d92",
-      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
-      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
-    },
-    sqlite: [
-      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
-    ],
-    postgres: [
-      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
-    ],
-  },
-  {
-    // Indexes for request paths measured on a production-sized library: tag counts and
-    // tag-related videos, live lookups, and per-channel visible counts each scanned whole tables.
-    // idx_videos_channel_visible lives only here: is_private/is_unavailable are added after the
-    // canonical schema creates the videos table.
-    version: 122,
-    name: "read-path-indexes",
-    schemaHashes: {
-      "app/src/schema.sql": "b2f82fccca47d83b0c2b676f16ddb91b0f867ccbe8edb623d47fa5f8a71a3e60",
-      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
-      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
-    },
-    sqlite: [
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
-    ],
-    postgres: [
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
-    ],
-  },
-  {
-    // Opt-in Invidious-compatible API. Instance-local security state: the
-    // administrator switch, the media-link signing key and hashed client tokens.
-    version: 123,
-    name: "invidious-compat-api",
-    schemaHashes: {
-      "app/src/schema.sql": "b2f82fccca47d83b0c2b676f16ddb91b0f867ccbe8edb623d47fa5f8a71a3e60",
-      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
-      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
-      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
-      "app/src/invidiousSchema.sql": "1517520947654fdd48b5458535a706ed2ad15f786ac00d4aba6d4ef89e6183df",
-    },
-    sqlite: [
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT (datetime('now')))" },
-      { kind: "sql", statement: "INSERT OR IGNORE INTO invidious_compat_policy(singleton,enabled) VALUES(1,0)" },
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used_at TEXT)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
-    ],
-    postgres: [
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))" },
-      { kind: "sql", statement: "INSERT INTO invidious_compat_policy(singleton,enabled) VALUES(1,0) ON CONFLICT(singleton) DO NOTHING" },
-      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), last_used_at TEXT)" },
-      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
+      { kind: "sql", statement: "ALTER TABLE bookmarks DROP CONSTRAINT IF EXISTS bookmarks_user_id_video_id_key" },
     ],
   },
   {
@@ -821,6 +726,124 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS child_download_requests (id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, video_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', auto INTEGER NOT NULL DEFAULT 0, resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), resolved_at TEXT)" },
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_child_download_requests_status ON child_download_requests(status, created_at)" },
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_child_download_requests_user ON child_download_requests(user_id, created_at)" },
+    ],
+  },
+  {
+    version: 118,
+    name: "video-embed-availability",
+    schemaHashes: {
+      "app/src/schema.sql": "27d4e14b58f20d7c28b4319aa19ebe49bcf06bbbaeec7b96141e55abe18c18bc",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+    },
+    sqlite: [
+      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
+    ],
+  },
+  {
+    version: 119,
+    name: "video-uploader-title",
+    schemaHashes: {
+      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+    },
+    sqlite: [
+      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
+    ],
+  },
+  {
+    version: 120,
+    name: "folder-backed-local-channels",
+    schemaHashes: {
+      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, modified_at_ms INTEGER NOT NULL, UNIQUE(channel_id, file_name))" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes BIGINT NOT NULL, modified_at_ms BIGINT NOT NULL, UNIQUE(channel_id, file_name))" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
+    ],
+  },
+  {
+    version: 121,
+    name: "download-rule-max-duration",
+    schemaHashes: {
+      "app/src/schema.sql": "e25fd93d4328f13fd40acb64ccac6e3e1119297cd678ced164217af7d5139d92",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
+    ],
+  },
+  {
+    // Indexes for request paths measured on a production-sized library: tag counts and
+    // tag-related videos, live lookups, and per-channel visible counts each scanned whole tables.
+    // idx_videos_channel_visible lives only here: is_private/is_unavailable are added after the
+    // canonical schema creates the videos table.
+    version: 122,
+    name: "read-path-indexes",
+    schemaHashes: {
+      "app/src/schema.sql": "b2f82fccca47d83b0c2b676f16ddb91b0f867ccbe8edb623d47fa5f8a71a3e60",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
+    ],
+  },
+  {
+    // Opt-in Invidious-compatible API. Instance-local security state: the
+    // administrator switch, the media-link signing key and hashed client tokens.
+    version: 123,
+    name: "invidious-compat-api",
+    schemaHashes: {
+      "app/src/schema.sql": "bfb66c55ad380deb1af5c5cad3e86a08f6adde5765715ca554df3e4770a50e53",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/dailymotionSchema.sql": "6e43314a30a4f5038dfd3cc2f44df69dc48090be8c68be4315090846259cdc7a",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+      "app/src/invidiousSchema.sql": "1517520947654fdd48b5458535a706ed2ad15f786ac00d4aba6d4ef89e6183df",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT (datetime('now')))" },
+      { kind: "sql", statement: "INSERT OR IGNORE INTO invidious_compat_policy(singleton,enabled) VALUES(1,0)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used_at TEXT)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))" },
+      { kind: "sql", statement: "INSERT INTO invidious_compat_policy(singleton,enabled) VALUES(1,0) ON CONFLICT(singleton) DO NOTHING" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), last_used_at TEXT)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
     ],
   },
 ];

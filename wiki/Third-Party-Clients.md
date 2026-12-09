@@ -65,3 +65,16 @@ The server only ever fetches YouTube for a signed-in profile, and only for ids t
 Client tokens, their hashes and the link-signing key are secret, machine-bound data: they are not part of a portable
 backup. After restoring on another instance, create new tokens. A copy of the `data/` directory (or the PostgreSQL
 database) keeps them. See [Backup & Updates](Backup-and-Updates).
+
+## Two additions in this fork
+
+- **Disk cache fallback.** The progressive relay serves one stream. When YouTube
+  refuses the address it resolved (HTTP 403 on some videos), the file is fetched
+  by yt-dlp itself into a capped disk cache (`YTZERO_INVIDIOUS_CACHE_DIR`,
+  `YTZERO_INVIDIOUS_CACHE_MB`, `YTZERO_INVIDIOUS_MAX_FETCHES`) and served from
+  there with byte ranges. A video without a kept copy offers two muxed qualities;
+  the lower one is served by the cache directly, since the relay cannot honour a
+  chosen height.
+- **Dailymotion.** Search also returns Dailymotion videos, with ids prefixed `dm-`;
+  opening one answers an HLS manifest whose related playlists and segments carry
+  the same signed link.

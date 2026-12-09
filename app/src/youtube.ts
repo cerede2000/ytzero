@@ -6,13 +6,18 @@ import { decodeHtmlEntities } from "./htmlEntities";
 import { createYoutubeSearch, parseAbbreviatedCount } from "./youtubeSearch";
 import { isYouTubeRateLimitError, isYouTubeRefusalError, readYouTubeResponse, YouTubeRefusalError, youtubeRefusalGate } from "./youtubeRateLimit";
 import { DeletedVideoError, fetchVideoOEmbedAvailability, firstAvailabilityFailure, isDeletedVideoError, isPrivateVideoError, PrivateVideoError } from "./youtubeVideoAvailability";
+import { videoInfoRefusalQuiet, YouTubeRefusingError } from "./youtubeRefusalQuiet";
+import { relatedVideosFromWatchPage, type RelatedVideo } from "./relatedVideos";
+import { acceptLanguage, parseCompactCount, type PanelLanguage } from "./relatedVideoText";
+import { libraryLanguage } from "./libraryLanguage";
+import { languageHeaders } from "./youtubeLanguageCookie";
 import { inferIsShortFromMetadata } from "./shortClassification";
 import { resolveYouTubeLanguage, youtubeRequestHeaders, youtubeRssHeaders, type ResolvedYouTubeLanguage } from "./youtubeRequestLanguage";
 import { MetadataCookieFallbackBudget, retryVideoInfoWithCookies } from "./videoMetadataFallback";
 import { AsyncTtlCache } from "./asyncTtlCache";
 import { readYouTubeBodyWithCookies, readYouTubeResponseWithCookies, refreshYouTubeResponseCookies } from "./youtubeCookieJar";
 import { log } from "./logger";
-export { DeletedVideoError, fetchVideoOEmbedAvailability, isDeletedVideoError, isPrivateVideoError, PrivateVideoError, videoOEmbedAvailabilityFromStatus } from "./youtubeVideoAvailability";
+export { DeletedVideoError, fetchVideoOEmbed, fetchVideoOEmbedAvailability, isDeletedVideoError, isPrivateVideoError, PrivateVideoError, videoOEmbedAvailabilityFromStatus } from "./youtubeVideoAvailability";
 const _require = createRequire(import.meta.url);
 const InnerTubeClient = _require("innertube.js");
 const _yt = new InnerTubeClient();
@@ -119,7 +124,19 @@ export async function fetchLiveInfo(channelId: string, userId?: number): Promise
     redirect: "follow",
   });
   const html = await readYouTubeResponseWithCookies(res, "channel live request failed", userId, url);
-  return parseChannelLiveInfo(html);
+  return withoutAbandonedSchedule(parseChannelLiveInfo(html));
+}
+
+/**
+ * A channel's /live slot is held by its next scheduled stream, and a stream
+ * that was never going to happen holds it for good: this page canonicalised
+ * to a stream scheduled for July 2016 and still announced as upcoming ten
+ * years later. Reported as active, it is re-announced on every refresh — so
+ * the demotion that clears finished streams can never reach it.
+ */
+export function withoutAbandonedSchedule(info: LiveInfo | null, now: () => number = Date.now): LiveInfo | null {
+  if (info?.isUpcoming && isAbandonedSchedule(info.scheduledStartTime == null ? null : info.scheduledStartTime / 1000, now)) return null;
+  return info;
 }
 
 /** Interpret a channel's /live response independently of the network request. */
@@ -136,12 +153,6 @@ export function parseChannelLiveInfo(html: string): LiveInfo | null {
   const isUpcoming = /"isUpcoming"\s*:\s*true/.test(html);
   const isLiveNow = !isUpcoming && /"isLive"\s*:\s*true/.test(html);
   if (!isLiveNow && !isUpcoming) return null;
-  // A channel's /live slot is held by its next scheduled stream, and a stream
-  // that was never going to happen holds it for good: this page canonicalised
-  // to a stream scheduled for July 2016 and still announced as upcoming ten
-  // years later. Reported as active, it is re-announced on every refresh — so
-  // the demotion that clears finished streams can never reach it.
-  if (isUpcoming && isAbandonedSchedule(html.match(/"scheduledStartTime"\s*:\s*"?(\d+)"?/)?.[1])) return null;
 
   const titleMatch = html.match(/<meta name="title" content="([^"]*)"/);
   const scheduledStartTime = html.match(/"scheduledStartTime"\s*:\s*"?(\d{10,13})"?/)?.[1];
@@ -906,6 +917,35 @@ export interface ChannelSearchResult {
   videoCount: string;
 }
 
+/**
+ * How long past its scheduled start a stream is still credibly upcoming.
+ *
+ * Streams start late, and a premiere pushed by a day is ordinary. A week is
+ * not: nothing that was going to happen is still going to happen a week after
+ * it was announced for.
+ */
+const ABANDONED_SCHEDULE_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * A scheduled stream that was never going to happen.
+ *
+ * YouTube keeps answering "upcoming" for these forever — measured on a stream
+ * scheduled for July 2016 and still reported as upcoming ten years later. Taken
+ * at face value it sits on the Live page for good, because nothing about it
+ * will ever change again: it never starts, so it never ends.
+ *
+ * Read with its date, the same answer settles itself. It stops being upcoming
+ * and falls through to what it plainly is — live content that is not live.
+ */
+export function isAbandonedSchedule(
+  scheduledStartTime: string | number | null | undefined,
+  now: () => number = Date.now,
+): boolean {
+  const seconds = Number(scheduledStartTime);
+  if (!Number.isFinite(seconds) || seconds <= 0) return false;
+  return now() - seconds * 1000 > ABANDONED_SCHEDULE_MS;
+}
+
 export { parsePublishedTimeText, type PublishedAgo };
 
 export function relativePublishedAt(published: PublishedAgo, now = new Date()): string {
@@ -951,6 +991,8 @@ export interface VideoInfo {
   videoId: string;
   /** What a reader here should see: the translated title when there is one. */
   title: string;
+  /** What the uploader wrote, kept so a rename can be told from a translation. */
+  titleOriginal?: string;
   /** Uploader's own title, independent of YouTube's localized page heading. */
   uploaderTitle: string;
   channelId: string;
@@ -961,6 +1003,13 @@ export interface VideoInfo {
   publishedAt: string | null;
   duration: string | null;
   liveStatus: "none" | "live" | "upcoming" | "was_live";
+  /**
+   * Whether the uploader allows playback outside youtube.com.
+   *
+   * null when the answer did not carry it — the InnerTube and embed fallbacks
+   * do not — so an unknown is never mistaken for a refusal.
+   */
+  playableInEmbed?: boolean | null;
   /** Whether YouTube explicitly permits the iframe player; null means unknown. */
   embeddable: boolean | null;
 }
@@ -1098,6 +1147,7 @@ export function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo
   return {
     videoId: vd.videoId,
     title: decodeHtmlEntities(vd.title ?? ""),
+    titleOriginal: decodeHtmlEntities(vd.title ?? ""),
     uploaderTitle: decodeHtmlEntities(vd.title ?? ""),
     channelId: vd.channelId ?? mf?.externalChannelId ?? "",
     channelTitle: decodeHtmlEntities(vd.author ?? mf?.ownerChannelName ?? ""),
@@ -1108,8 +1158,15 @@ export function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo
     publishedAt: mf?.publishDate ?? null,
     duration,
     liveStatus,
+    // Only the watch page carries it; the InnerTube and embed fallbacks do
+    // not, and there an unknown must stay unknown. `playableInEmbed` is the
+    // older name of `embeddable`; both carry the same answer.
+    playableInEmbed: typeof pr?.playabilityStatus?.playableInEmbed === "boolean"
+      ? pr.playabilityStatus.playableInEmbed
+      : typeof vd?.playableInEmbed === "boolean" ? vd.playableInEmbed : null,
     embeddable: typeof pr?.playabilityStatus?.playableInEmbed === "boolean"
-      ? pr.playabilityStatus.playableInEmbed : null,
+      ? pr.playabilityStatus.playableInEmbed
+      : typeof vd?.playableInEmbed === "boolean" ? vd.playableInEmbed : null,
   };
 }
 
@@ -1204,7 +1261,11 @@ async function fetchVideoInfoAnonymously(
     }
     const pr = extractVariable(html, "ytInitialPlayerResponse");
     result = videoInfoFromPlayerResponse(videoId, pr);
-    result.title = titleFromWatchInitialData(extractInitialData(html)) ?? result.title;
+    // Asked for in a language, so answered in it. The uploader's own title is
+    // kept beside it rather than replaced (`uploaderTitle`, `title_original`).
+    result.title = titleFromWatchInitialData(extractInitialData(html))
+      ?? localisedTitleFromInitialData(extractVariable(html, "ytInitialData"))
+      ?? result.title;
   } catch (htmlError) {
     // Once the gate is active, do not spend two more anonymous requests. The
     // first refusal in a cycle is different: preserve the normal three-source

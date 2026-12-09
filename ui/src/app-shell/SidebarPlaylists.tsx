@@ -5,13 +5,12 @@ import { api, type UserPlaylist } from "../api";
 import { rememberProfileAudioMode } from "../audioModePreference";
 import { subscribe } from "../events";
 import { useI18n } from "../i18n";
-import { playlistContinueTarget } from "../playlistPlayback";
+import { sidebarPlaylistPlay } from "../playlistPlayback";
 import type { PlayVideo } from "../playbackQueue";
 import { rememberedProfileId } from "../profilePreference";
 import { PlaylistIcon } from "../components/PlaylistIcon";
 import { IconButton, Input, LocalToast } from "../components/ui";
 import { filterPlaylistsByName } from "../playlistSearch";
-import SidebarPlaylistPlay from "./SidebarPlaylistPlay";
 import "./SidebarPlaylists.css";
 
 export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {
@@ -63,10 +62,10 @@ export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {
     try {
       // Only fetch when pressed; the sidebar's list endpoint contains counts, not videos.
       const { videos } = await api.userPlaylist(playlist.id, "playlist-order");
-      const video = playlistContinueTarget(videos) ?? videos[0];
-      if (!video) return;
+      const play = sidebarPlaylistPlay(playlist, videos, audioOnly);
+      if (!play) return;
       rememberProfileAudioMode(rememberedProfileId(), audioOnly);
-      onPlay(video, { version: 1, kind: "user-playlist", playlistUuid: playlist.portable_uuid, sort: "playlist-order" });
+      onPlay(play.video, play.queue, play.options);
     } catch {
       setPlayError(true);
     } finally {

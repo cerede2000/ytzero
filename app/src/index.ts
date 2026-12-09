@@ -3,7 +3,6 @@ import { serveStatic } from "hono/bun";
 import { api } from "./routes";
 import { warmPotProvider } from "./ytdlpPotProvider";
 import { provisionManagedYtdlp } from "./ytdlpProvision";
-import { registerInvidiousCompat } from "./compat/invidious";
 import { db, getSetting, reloadSettingCache } from "./db";
 import { database, databaseConfig } from "./database";
 import { startSQLiteMaintenance } from "./sqliteMaintenance";
@@ -50,11 +49,6 @@ app.get("/api/health", async (c) => {
   const mode = deploymentMode(databaseConfig.engine);
   return c.json({ status: "ok", app: "ytzero", version: VERSION, commit: COMMIT, uptime: Math.round(process.uptime()), database: mode.database, background_tasks: mode.backgroundTasks });
 });
-
-// Invidious-speaking routes for third-party clients, off unless asked for.
-// Declared before the API router for the same reason /api/health is: they must
-// answer without the session middleware, which no such client can satisfy.
-registerInvidiousCompat(app);
 
 // Public bearer links live outside the authenticated API router. This router
 // never resolves a profile from cookies and exposes only its own allowlisted

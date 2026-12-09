@@ -1,7 +1,7 @@
 {
   "name": "ytzero",
   "private": true,
-  "license": "Unlicense",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "setup": "bash ./scripts/setup.sh",
     "dev": "bash ./scripts/dev.sh",

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { database } from "./database";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt } from "./downloadStrategy";
-import { preferDubbedAudio, preferredAudioLanguage } from "./audioLanguage";
 import { fetchGoogleVideoResponse, safeGoogleVideoUrl } from "./audioUpstreamUrl";
 import { log } from "./logger";
 import { parseMediaSidx, type MediaSidxIndex } from "./mediaSidx";
@@ -365,7 +364,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
       : "";
     const video = `bestvideo[ext=mp4][vcodec^=avc1][protocol^=http]${cap}`;
     const audio = "bestaudio[ext=m4a][acodec^=mp4a][protocol^=http]";
-    return preferDubbedAudio(video, audio, preferredAudioLanguage(userId), "");
+    return `${preferDubbedAudio(video, audio, audioLanguageFor(userId))}${video}+${audio}`;
   }
 
   async function resolveAttempt(
@@ -575,7 +574,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
   ): Promise<
     | { kind: "ok"; indexed: IndexedSource }
     | { kind: "unsupported" }
-    | { kind: "failed"; reason: IndexFailure; status?: number }
+    | { kind: "failed" }
   > {
     let requestedBytes = INITIAL_INDEX_BYTES;
     let refusals = 0;
@@ -625,7 +624,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
         operation.dispose();
       }
     }
-    return { kind: "failed", reason: signal.aborted ? "timeout" : "index_too_large" };
+    return fail(signal.aborted ? "aborted" : "index_too_large", null);
   }
 
   function generationFor(sources: DirectVideoSources, video: IndexedSource, audio: IndexedSource): string {
@@ -659,7 +658,13 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
   }
 
   async function buildSession(userId: number, videoId: string, choice: string | null, signal: AbortSignal): Promise<SessionBuildResult> {
-    if (!await videoAvailable(videoId) || signal.aborted) return { kind: "failed" };
+    if (!await videoAvailable(videoId)) {
+      // The route read the row and let this through, so a refusal here means
+      // the two disagree about the same video: worth a line, not a bare 502.
+      log.warn("downloads.direct_stream_unavailable_row", { userId, videoId });
+      return { kind: "failed" };
+    }
+    if (signal.aborted) return { kind: "failed" };
     const resolution = await resolveSources(userId, videoId, signal);
     if (resolution.kind === "unsupported") return {
       kind: "unsupported",
@@ -675,12 +680,6 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
       readIndex(sources.audio, signal, context),
     ]);
     if (signal.aborted || video.kind === "failed" || audio.kind === "failed") {
-      // Without this the only trace of a video that will not play is a 502 in
-      // the request log, which names neither the step nor the stream.
-      const failed = video.kind === "failed" ? { stream: "video" as const, ...video } : audio.kind === "failed" ? { stream: "audio" as const, ...audio } : null;
-      if (failed) log.warn("downloads.direct_stream_index_failed", {
-        userId, videoId, stream: failed.stream, reason: failed.reason, status: failed.status ?? null,
-      });
       // A refused signed URL must not poison every manifest retry for hours.
       const key = keyFor(userId, videoId);
       if (sourceCache.get(key)?.sources === resolution.sources) sourceCache.delete(key);

@@ -259,20 +259,7 @@ export function formatTimeAgo(iso: string | null, language: Language, now = new 
   if (Math.abs(diffMs) < 60_000) {
     return localeFor(language).messages.notificationJustNow.toLocaleLowerCase(LOCALE_TAGS[language]);
   }
-  const min = Math.floor(diffMs / 60_000);
-  const h = Math.floor(min / 60);
-  const d = Math.floor(h / 24);
-  const months = (now.getUTCFullYear() - from.getUTCFullYear()) * 12
-    + now.getUTCMonth() - from.getUTCMonth()
-    - (now.getUTCDate() < from.getUTCDate() ? 1 : 0);
-
-  const [value, unit]: [number, Intl.RelativeTimeFormatUnit] =
-    min < 60 ? [min, "minute"]
-    : h < 24 ? [h, "hour"]
-    : d < 30 ? [d, "day"]
-    : months < 12 ? [Math.max(1, months), "month"]
-    : [Math.floor(months / 12), "year"];
-
+  const [value, unit] = timeAgoParts(from, now);
   return new Intl.RelativeTimeFormat(LOCALE_TAGS[language], { numeric: "always", style: "short" }).format(-value, unit);
 }
 

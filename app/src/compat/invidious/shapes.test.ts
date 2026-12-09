@@ -3,10 +3,10 @@ import type { VideoComment } from "../../youtubeComments";
 import {
   channelFromRow,
   channelFromSearchResult,
-  interleave,
-  labelledQualities,
   commentsFrom,
   escapeHtml,
+  interleave,
+  labelledQualities,
   subscriberCount,
   videoFromRow,
   videoFromSearchResult,
@@ -128,3 +128,4 @@ describe("two providers in one list", () => {
     expect(interleave([[], []])).toEqual([]);
   });
 });
+

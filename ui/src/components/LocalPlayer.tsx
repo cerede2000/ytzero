@@ -32,7 +32,6 @@ import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
-import { preferredSubtitle } from "../subtitlePreference";
 
 // The gear's menu stays out of the player chunk (public share pages load it too); until it arrives an inert gear holds its place.
 const PlayerSettingsMenu = lazy(() => import("./PlayerSettingsMenu"));
@@ -252,6 +251,10 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const [hoverX, setHoverX] = useState<number | null>(null);
   // A player mounted while its fullscreen host is already fullscreen starts out fullscreen.
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenRef?.current && fullscreenRef.current.ownerDocument.fullscreenElement === fullscreenRef.current));
+  const wasPlayingBeforeFsRef = useRef(false);
+  const transportLockedRef = useRef(false);
+  transportLockedRef.current = Boolean(transportLocked);
+  const [resolution, setResolution] = useState(0);
 
   // ---------- subtitles ----------
   const trackRef = useRef<HTMLTrackElement>(null);
@@ -459,6 +462,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const v = videoRef.current;
     if (!v) return;
     setDuration(Number.isFinite(v.duration) ? v.duration : 0);
+    setResolution(v.videoHeight || 0);
     const initialPosition = compatibility?.position ?? startSeconds;
     if (!hls && initialPosition > 0 && initialPosition < v.duration - 5) v.currentTime = initialPosition;
     v.playbackRate = playbackRate;
@@ -704,14 +708,33 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const stopTooltips = rootRef.current ? suppressPlayerTooltips(rootRef.current) : () => {};
     const onFs = () => setIsFullscreen(rootRef.current ? isPlayerFullscreen(rootRef.current) : false);
     document.addEventListener("fullscreenchange", onFs);
-    video?.addEventListener("webkitbeginfullscreen", onFs);
-    video?.addEventListener("webkitendfullscreen", onFs);
+    // iOS pauses the <video> when it leaves its own fullscreen. Resume within the
+    // Done-tap gesture (so play() is permitted). iOS may apply its pause just
+    // before OR just after the event, so play() unconditionally now AND re-assert
+    // it on the very next pause the element emits. Only if it was playing when we
+    // entered. (transportLocked = watch-together: never force playback.)
+    const onWebkitBegin = () => {
+      onFs();
+      if (video) wasPlayingBeforeFsRef.current = !video.paused;
+    };
+    const onWebkitEnd = () => {
+      onFs();
+      const el = videoRef.current;
+      if (!el || transportLockedRef.current || !wasPlayingBeforeFsRef.current) return;
+      const resume = () => { if (el.paused && !el.ended) el.play().catch(() => {}); };
+      el.play().catch(() => {});           // in the Done-tap gesture (pause-before case)
+      const onPauseOnce = () => { el.removeEventListener("pause", onPauseOnce); resume(); };
+      el.addEventListener("pause", onPauseOnce); // iOS pauses synchronously-after
+      window.setTimeout(() => { el.removeEventListener("pause", onPauseOnce); resume(); }, 350); // async-after, still within transient activation
+    };
+    video?.addEventListener("webkitbeginfullscreen", onWebkitBegin);
+    video?.addEventListener("webkitendfullscreen", onWebkitEnd);
     return () => {
       stopTooltips();
       if (mouseClickTimerRef.current !== null) window.clearTimeout(mouseClickTimerRef.current);
       document.removeEventListener("fullscreenchange", onFs);
-      video?.removeEventListener("webkitbeginfullscreen", onFs);
-      video?.removeEventListener("webkitendfullscreen", onFs);
+      video?.removeEventListener("webkitbeginfullscreen", onWebkitBegin);
+      video?.removeEventListener("webkitendfullscreen", onWebkitEnd);
     };
   }, []);
 

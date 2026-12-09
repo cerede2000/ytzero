@@ -3,7 +3,7 @@ import { configureLibraryLanguageProvider, libraryLanguage } from "./libraryLang
 import { panelLanguage } from "./relatedVideoText";
 import { database } from "./database";
 import { canDelegateProfileAdmins, isChildLockEnabled } from "./adminAuthority";
-import { getSetting, GLOBAL_SETTING_KEYS } from "./db";
+import { getSetting, getUserSetting, GLOBAL_SETTING_KEYS } from "./db";
 import { parseOpml, parseTakeoutCsv } from "./youtube";
 import { getCachedImage } from "./imgcache";
 import { isAllowedRemoteImageUrl, shouldExposeImageCacheMiss } from "./imageCachePolicy";
@@ -44,7 +44,6 @@ import { registerLibraryRoutes } from "./routes/libraryRoutes";
 import { registerChildRoutes } from "./routes/childRoutes";
 import { registerInsightRoutes } from "./routes/insightRoutes";
 import { registerDailymotionRoutes } from "./routes/dailymotionRoutes";
-import { registerInvidiousAccessRoutes } from "./compat/invidious/accessRoutes";
 import { registerDownloadRoutes } from "./routes/downloadRoutes";
 import { migrateDownloadsFromPlugin, profileDownloadsEnabled } from "./downloadConfig";
 import { registerChannelPlaylistRoutes } from "./routes/channelPlaylistRoutes";
@@ -357,7 +356,6 @@ registerSocialWatchPartyRoutes(api, {
 });
 registerDownloadRoutes(api, { currentUserId, isAdmin });
 registerDailymotionRoutes(api, { currentUserId });
-registerInvidiousAccessRoutes(api, currentUserId);
 
 registerVideoRoutes(api, { currentUserId, isAdmin, attachTags });
 registerTranscriptRoutes(api, currentUserId);

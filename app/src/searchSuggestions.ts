@@ -9,12 +9,15 @@ const CACHE_LIMIT = 100;
 export async function searchQuerySuggestions(query: string, userId: number, language: string | null, signal?: AbortSignal): Promise<string[]> {
   if (!pluginEnabled("search-suggest")) return [];
   const { settings } = await getPluginSettings(userId, "search-suggest");
-  const selected = settings.language;
-  const code = typeof selected === "string" && selected !== "auto" ? selected : normalizeLanguage(language);
-  const hl = UI_LANGUAGES[normalizeLanguage(code)].base;
+  // The plugin's own settings: a chosen language is a bare code ("fr", "pt"), and "auto" follows the interface.
+  const selected = settings.suggestion_language;
+  const hl = typeof selected === "string" && selected !== "auto"
+    ? selected.split("-")[0].toLowerCase()
+    : UI_LANGUAGES[normalizeLanguage(language)].base;
+  const limit = Number(settings.suggestion_limit ?? 10);
   const key = `${hl}:${query.toLocaleLowerCase()}`;
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.suggestions.slice(0, Number(settings.limit));
+  if (cached && cached.expiresAt > Date.now()) return cached.suggestions.slice(0, limit);
 
   const url = new URL("https://suggestqueries.google.com/complete/search");
   url.searchParams.set("client", "firefox");
@@ -28,7 +31,7 @@ export async function searchQuerySuggestions(query: string, userId: number, lang
     const suggestions = data[1].filter((value: unknown): value is string => typeof value === "string" && value.length <= 200).slice(0, 10);
     if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
     cache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, suggestions });
-    return suggestions.slice(0, Number(settings.limit));
+    return suggestions.slice(0, limit);
   } catch {
     // A blocked or unreachable YouTube suggestion service must not hide local channels.
     return [];

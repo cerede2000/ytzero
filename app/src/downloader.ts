@@ -4,7 +4,8 @@ import { database, databaseConfig } from "./database";
 import { potArgsFor } from "./ytdlpPotProvider";
 import { DB_PATH, getSetting, setSetting } from "./db";
 import { downloadCookieAttempts, downloadFormat, isAnonymousAddressRefusal, recordDownloadAttempt, renderDownloadOutputTemplate } from "./downloadStrategy";
-import { preferredAudioLanguage } from "./audioLanguage";
+import { callerWasRefused, cookieAttemptMemory } from "./cookieAttemptOrder";
+import { videoInfoRefusalQuiet } from "./youtubeRefusalQuiet";
 import { log } from "./logger";
 import { beginMutation, maintenanceActive } from "./maintenance";
 import { publishAppEvent, subscribeToAppEvents } from "./appEvents";
@@ -942,7 +943,7 @@ async function writeNfoFile(videoId: string, base: string) {
 }
 
 async function runDownload(userId: number, videoId: string, s: DlSettings) {
-  const format = downloadFormat(String(s.quality), s.compatible_format === 1, preferredAudioLanguage(userId));
+  const format = downloadFormat(String(s.quality), s.compatible_format === 1, audioLanguageFor(userId));
   const base = await renderOutputTemplate(videoId, String(s.output_template));
   mkdirSync(dirname(join(DOWNLOADS_DIR, base)), { recursive: true });
   const baseArgs = [

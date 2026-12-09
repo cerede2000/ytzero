@@ -1,6 +1,6 @@
 import type { AppSettings } from "./api";
 import { SUBTITLE_LANGUAGES } from "./subtitleLanguages";
-import { resolvePlaybackLanguage } from "../../shared/uiLanguages";
+import { resolvePlayerLanguage } from "../../shared/playerLanguage";
 
 export const ENHANCE_BRIDGE_VERSION = 1;
 /**
@@ -245,7 +245,7 @@ export function createEnhanceConfiguration(settings: Partial<AppSettings>) {
     enabled: booleanSetting(settings.enhance_enabled, true),
     player: {
       replaceControls: booleanSetting(settings.enhance_replace_controls, true),
-      language: resolvePlaybackLanguage(settings.player_hl, settings.language),
+      language: resolvePlayerLanguage(settings.player_hl, settings.language || "en"),
       preferredQuality: settings.player_quality || "auto",
       defaultPlaybackRate: numberSetting(settings.player_speed, 1, 0.1, 4),
       keyboardSeekSeconds: numberSetting(settings.keyboard_seek_seconds, 5, 1, 120),
@@ -253,7 +253,7 @@ export function createEnhanceConfiguration(settings: Partial<AppSettings>) {
       autoFullscreenLandscape: booleanSetting(settings.auto_fullscreen_landscape, false),
       captions: {
         enabledByDefault: booleanSetting(settings.player_cc, false),
-        language: resolvePlaybackLanguage(settings.player_cc_lang || settings.player_hl, settings.language),
+        language: resolvePlayerLanguage(settings.player_cc_lang, resolvePlayerLanguage(settings.player_hl, settings.language || "en")),
         availableLanguages: SUBTITLE_LANGUAGES.map(({ code, label }) => ({ code, label })),
         style: {
           fontSizePx: numberSetting(settings.player_sub_size, 19, 12, 48),

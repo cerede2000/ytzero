@@ -12,10 +12,34 @@ const assetsDirectory = resolve(distDirectory, "assets");
  */
 const eagerBudgets = { javascript: 600_000, css: 107_000 };
 
+/*
+ * Route ceilings are the measured size plus a deliberate margin of about 2%,
+ * rounded up to the next 1,000 bytes: room for the next ordinary change (a few
+ * hundred bytes to two or three KB), not for a feature. A ceiling set to the
+ * byte of the measurement turns red on the next edit without anything having
+ * broken, and teaches people to raise it by reflex. Move one only when a
+ * measured addition is understood, and keep the 2% on top of the new figure.
+ *
+ * Measured at 2026-12-09, bytes added beyond the eager set:
+ *   settings 355,216 -> 363,000   public share 109,178 -> 112,000
+ *   watch    354,233 -> 362,000
+ *
+ * Watch is 12 KB above upstream's 342,000 ceiling (upstream measures about
+ * 341 KB). Attributed from a source-map comparison of the two builds
+ * (approximate, +13 KB by that count), mostly code of this fork:
+ *   ~3.2 KB CSS (stream-upgrade prompt, thumbnails, player and watch page)
+ *   ~3.8 KB the suggestion panel: per-profile panel, queue-behind, dismiss and
+ *           mark-watched (VideoQuickActions, relatedPanel, controller, page)
+ *   ~1.7 KB multi-provider search cards (searchResultVideo, VideoCard)
+ *   ~1.3 KB direct stream and its download upgrade, embeddable pre-check
+ *   ~0.4 KB Dailymotion wiring in the HLS hook and media release on teardown
+ *   audio mode is net -0.3 KB here: its player is not in this route's chunks
+ *   child profiles add nothing to this route.
+ */
 const routeBudgets: Array<{ chunk: RegExp; maximumBytes: number; label: string }> = [
-  { chunk: /^SettingsPage-.*\.js$/, maximumBytes: 355_000, label: "settings route" },
-  { chunk: /^WatchPage-.*\.js$/, maximumBytes: 342_000, label: "watch route" },
-  { chunk: /^PublicSharePage-.*\.js$/, maximumBytes: 105_000, label: "public share route" },
+  { chunk: /^SettingsPage-.*\.js$/, maximumBytes: 363_000, label: "settings route" },
+  { chunk: /^WatchPage-.*\.js$/, maximumBytes: 362_000, label: "watch route" },
+  { chunk: /^PublicSharePage-.*\.js$/, maximumBytes: 112_000, label: "public share route" },
 ];
 
 const assetBudgets: Array<{ pattern: RegExp; maximumBytes: number; label: string }> = [

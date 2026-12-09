@@ -1,6 +1,7 @@
 import { downloadCookiesConfigured, ytdlpCommand } from "./downloader";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt } from "./downloadStrategy";
 import { log } from "./logger";
+import { potArgsFor } from "./ytdlpPotProvider";
 import { MAX_WATCH_COMMENTS_LIMIT } from "../../shared/watchComments";
 
 const COMMENTS_TTL_MS = 5 * 60_000;
@@ -150,6 +151,7 @@ async function runYtdlp(userId: number, videoId: string, sort: VideoCommentSort,
     // Keep the payload bounded while allowing yt-dlp to follow reply chains at
     // every depth: total, parents, replies, replies/thread, depth.
     "--extractor-args", videoCommentsExtractorArgs(sort, limit),
+    ...potArgsFor(useCookies),
     "--print", "%(comments)j",
     `https://www.youtube.com/watch?v=${videoId}`,
   ];

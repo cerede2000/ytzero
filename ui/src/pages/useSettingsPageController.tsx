@@ -3,7 +3,7 @@ import "./SettingsPage.css";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArchiveRestore, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Download, ExternalLink, Eye, EyeOff, FileText, Filter, FolderUp, GripVertical, Info, ListMinus, LoaderCircle, ListMusic, Pencil, Play, Plug, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, Tv, UserMinus, UserPlus, UsersRound, Wrench, X, Zap } from "lucide-react";
-import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppVersion, type AuthMethod, type Channel, type ChannelManualStatus, type ChildLockStatus, type FilterRule, type FollowedPlaylist, type InvidiousTokenState, type MembersOnlyVisibility, type PluginManifest, type PluginSettingsResponse, type Profile, type ProfilePermissionArea, type ProfilePermissions, type Rule, type ShortsFeedMode, type Tag, type UpdateCheck, type UserPlaylist, type UserPlaylistRule, type Video, SB_CATEGORIES } from "../api";
+import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppVersion, type AuthMethod, type Channel, type ChannelManualStatus, type ChildLockStatus, type FilterRule, type FollowedPlaylist, type MembersOnlyVisibility, type PluginManifest, type PluginSettingsResponse, type Profile, type ProfilePermissionArea, type ProfilePermissions, type Rule, type ShortsFeedMode, type Tag, type UpdateCheck, type UserPlaylist, type UserPlaylistRule, type Video, SB_CATEGORIES } from "../api";
 import { parseCustomPlaybackSpeeds } from "../../../shared/playbackSpeeds";
 import { DEFAULT_WATCH_COMMENTS_LIMIT, normalizeWatchCommentsLimit, normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
 import { normalizeChannelOpenSyncMode, type ChannelOpenSyncMode } from "../../../shared/channelSyncModes";
@@ -62,13 +62,6 @@ const SETTINGS_AREAS: { id: Tab; primaryOnly?: boolean }[] = [
   { id: "playlists" },
   { id: "display" },
   { id: "notifications" },
-  /*
-   * A profile's own way into an app, and its own to hand out — so it is not
-   * behind a permission, the way the profile's interface language is not. It
-   * lived in the Profiles tab, which an administrator sees and nobody else
-   * does: every profile but the one that needed it least.
-   */
-  { id: "clients" },
   { id: "plugins" },
   { id: "sharing" },
   { id: "clients" },
@@ -192,7 +185,6 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [adminDelegationAvailable, setAdminDelegationAvailable] = useState(false);
   const [activeAuthMethod, setActiveAuthMethod] = useState<AuthMethod>("none");
   const [isChildProfile, setIsChildProfile] = useState<boolean | null>(null);
-  const [invidiousAccess, setInvidiousAccess] = useState<InvidiousTokenState | null>(null);
   const [shortsFeedMode, setShortsFeedMode] = useState<ShortsFeedMode>("0");
   const [showTopChannels, setShowTopChannels] = useState(true);
   const [hideLiveFromFeed, setHideLiveFromFeed] = useState(false);
@@ -462,16 +454,13 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     setSettingsReady(false);
     setSettingsLoadError("");
     try {
-      const [auth, child, r, cl, permissions, health, invidious] = await Promise.all([
+      const [auth, child, r, cl, permissions, health] = await Promise.all([
         api.authStatus(),
         api.childStatus(),
         api.settings(),
         api.childLock(),
         api.profilePermissions(),
         api.health(),
-        // Loaded with the rest so the navigation is right the first time it is
-        // drawn, and never fatal: an instance without the route still settles.
-        api.invidiousToken().catch(() => null),
       ]);
       // "Admin" = primary profile OR an OIDC session in the configured admin group.
       // is_admin drives the admin-only tabs/sections (kept in the isPrimary var).
@@ -480,7 +469,6 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setAdminDelegationAvailable(auth.admin_delegation_available);
       setActiveAuthMethod(auth.method);
       setIsChildProfile(child.is_child);
-      setInvidiousAccess(invidious);
       const name = r.settings.app_name || "YT Zero";
       setAppName(name);
       setAppNameInput(name);
@@ -1286,18 +1274,11 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     const permissionArea = permissionAreaForTab(tabItem.id);
     const hasVisibleChannelSection = tabItem.id !== "channels" || channelSubTabOptions.length > 0;
     const hasVisibleDisplaySection = tabItem.id !== "display" || DISPLAY_PERMISSION_AREAS.some(canManageArea);
-    /*
-     * Shown to every profile that could use it, and to the administrator even
-     * when the instance has not turned the dialect on — that panel is where it
-     * says so, and how it is turned on.
-     */
-    const clientsApply = tabItem.id !== "clients" || (isChildProfile === false && (!!invidiousAccess?.enabled || isPrimary));
     return (!tabItem.primaryOnly || isPrimary)
       && (tabItem.id !== "auth" || canManageAdministrators)
       // The Invidious API serves a library without the limits applied to restricted profiles.
       && (tabItem.id !== "clients" || !isChildProfile)
       && (tabItem.id !== "cluster" || clusterAvailable)
-      && clientsApply
       && hasVisibleChannelSection
       && hasVisibleDisplaySection
       && (tabItem.id === "channels" || isPrimary || permissionArea == null || profilePermissions.effective.includes(permissionArea) || (tabItem.id === "profiles" && activeAuthMethod === "per_profile"));
@@ -1332,7 +1313,6 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
           label: option.label,
         })) : []),
         ...(tabIsVisible("notifications") ? [{ value: "notifications", label: t("notificationSettingsNav") }] : []),
-        ...(tabIsVisible("clients") ? [{ value: "clients", label: t("clientAccessNav") }] : []),
       ],
     },
     {
@@ -1366,7 +1346,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     if (!visibleAreas.some((tabItem) => tabItem.id === tab)) {
       setTab(visibleAreas[0]?.id ?? "tags");
     }
-  }, [settingsReady, isChildProfile, isPrimary, canManageAdministrators, clusterAvailable, profilePermissions.effective, invidiousAccess?.enabled, tab]);
+  }, [settingsReady, isChildProfile, isPrimary, canManageAdministrators, clusterAvailable, profilePermissions.effective, tab]);
 
   useEffect(() => {
     if (!settingsReady || tab !== "channels" || channelSubTabOptions.some((option) => option.value === channelSubTab)) return;

@@ -72,16 +72,7 @@ export function selectDeArrowBranding(videoId: string, branding: DeArrowApiBrand
   const chosen = trusted(thumbnailCandidate) && !thumbnailCandidate.original && Number.isFinite(thumbnailCandidate.timestamp)
     ? Number(thumbnailCandidate.timestamp)
     : null;
-  // Nobody has chosen a frame for most videos, and stopping there left the
-  // setting doing nothing at all on whole channels: the uploader's thumbnail
-  // stayed, which is the one the reader turned this on to avoid. DeArrow
-  // answers that with a point in the video, and its own extension shows the
-  // frame there — so this does too.
-  const timestamp = chosen ?? deArrowFallbackTimestamp(branding);
-  const thumbnail = timestamp != null && timestamp >= 0
-    ? `${THUMBNAIL_API}?videoID=${encodeURIComponent(videoId)}&time=${encodeURIComponent(String(timestamp))}`
-    : `${THUMBNAIL_API}?videoID=${encodeURIComponent(videoId)}`;
-  return { title, thumbnail };
+  return { title, thumbnail: thumbnailUrl(videoId, chosen) };
 }
 
 async function brandingForPrefix(prefix: string): Promise<Record<string, DeArrowApiBranding>> {

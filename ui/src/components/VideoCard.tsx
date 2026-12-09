@@ -254,6 +254,9 @@ export function VideoCard({
    */
   const [thumbnailPainted, setThumbnailPainted] = useState(false);
   const [previewActive, setPreviewActive] = useState(false);
+  // Read as the card is built rather than on every render: the choice is made
+  // on the watch page, and coming back from it builds these again.
+  const [audioModeRemembered, setAudioModeRemembered] = useState(() => profileAudioModeEnabled(rememberedProfileId()));
   const canDownloadLocally = video.local_source !== 1 && video.live_status !== "live" && video.live_status !== "upcoming";
   const publishedTime = formatTimeAgo(video.published_at, language);
   const foundTime = formatTimeAgo(video.found_at ? `${video.found_at.replace(" ", "T")}Z` : null, language);
@@ -318,7 +321,7 @@ export function VideoCard({
     if (event.pointerType !== "mouse" || previewTimerRef.current != null || previewActive) return;
     const mode = readVideoCardPreviewMode();
     const downloaded = downloadStatus === "done";
-    if (mode === "off" || (mode === "downloaded" && !downloaded) || selectable || readOnly || actionPreview
+    if (mode === "off" || (mode === "downloaded" && !downloaded) || selectable || readOnly || withoutLibraryRow || actionPreview
       || processing || video.local_source === 1 || video.is_private === 1 || video.live_status === "live" || video.live_status === "upcoming") return;
     previewTimerRef.current = window.setTimeout(() => {
       previewTimerRef.current = null;
@@ -818,7 +821,7 @@ export function VideoCard({
             aria-label={displayTitle}
           >
               <span
-                className={`video-card-thumbnail-color${loadedThumbnailSrc !== null ? " video-card-thumbnail-color--loaded" : ""}`}
+                className={`video-card-thumbnail-color${thumbnailPainted ? " video-card-thumbnail-color--loaded" : ""}`}
                 style={thumbnailColorStyle(video.video_id)}
                 onLoadCapture={(event) => {
                   if ((event.target as HTMLElement).classList.contains("video-thumbnail-image")) setThumbnailPainted(true);
@@ -826,7 +829,9 @@ export function VideoCard({
               >
                 <VideoThumbnail
                   src={displayThumbnail}
-                  fallbackSrc={deArrowBranding?.thumbnail && !showOriginalBranding ? video.thumbnail : undefined}
+                  // A DeArrow frame that comes back empty leaves the card's own
+                  // image to stand in, rather than a hole where one belongs.
+                  fallbackSrc={displayThumbnail === video.thumbnail ? undefined : video.thumbnail}
                   watched={watched}
                   progress={status !== "archived" || showWatchProgress
                     ? watchProgress(shownVideo.watch_position, shownVideo.watch_duration)

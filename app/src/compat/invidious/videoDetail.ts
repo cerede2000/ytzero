@@ -6,7 +6,8 @@ import { subtitleLanguageLabel } from "../../subtitleLanguages";
 import { captionPreferences } from "./captionLanguages";
 import { signedCaptionPath, signedMediaUrl } from "./signedLinks";
 import type { ServedDownload } from "./servedDownload";
-import { channelThumbnails, escapeHtml, videoFromRow, type VideoRowLike } from "./shapes";
+import { channelThumbnails, escapeHtml, labelledQualities, videoFromRow, type VideoRowLike } from "./shapes";
+import { OFFERED_HEIGHTS, cachedEntry } from "./mediaCache";
 
 export interface DetailRow extends VideoRowLike {
   channel_thumbnail?: string | null;
@@ -70,6 +71,43 @@ function muxedStream(url: string, label: number, codecs: string) {
   };
 }
 
+/** The quality the progressive relay carries (YouTube's own 360p MP4): its slot in a document, and what the cache fetches when the relay is refused. */
+export const RELAY_HEIGHT = OFFERED_HEIGHTS[OFFERED_HEIGHTS.length - 1];
+
+/**
+ * The relay's own entry, then one more per higher quality the disk cache can
+ * serve, each labelled with what its file really is (see `labelledQualities`).
+ * The relay is a single stream, so the other qualities name their height and
+ * are answered by the cache alone.
+ */
+async function relayStreams(userId: number, videoId: string, origin: string) {
+  const relay = muxedStream(await signedMediaUrl(origin, userId, videoId), RELAY_HEIGHT, RELAY_CODECS);
+  const higher = labelledQualities(
+    OFFERED_HEIGHTS.filter((height) => height !== RELAY_HEIGHT),
+    (asked) => cachedEntry(videoId, "muxed", asked)?.height ?? null,
+  ).filter(({ label }) => label !== RELAY_HEIGHT);
+  return [
+    relay,
+    ...await Promise.all(higher.map(async ({ asked, label }) => muxedStream(
+      await signedMediaUrl(origin, userId, videoId, Date.now(), asked),
+      label,
+      RELAY_CODECS,
+    ))),
+  ];
+}
+
+/**
+ * Whether this video can already be played without asking YouTube anything: a
+ * cached file, or a finished download that is still on disk.
+ */
+export function alreadyPlayable(
+  cached: string | null,
+  download: { status?: string | null; path?: string | null } | null,
+): boolean {
+  if (cached) return true;
+  return download?.status === "done" && Boolean(download.path) && existsSync(download.path!);
+}
+
 /**
  * One video as a client expects it.
  *
@@ -91,7 +129,9 @@ export async function videoDetail(userId: number, row: DetailRow, origin: string
     isListed: !row.is_private,
     genre: "",
     keywords: [] as string[],
-    formatStreams: playable ? [muxedStream(await signedMediaUrl(origin, userId, row.video_id), served?.height ?? 360, served ? DOWNLOAD_CODECS : RELAY_CODECS)] : [],
+    formatStreams: !playable ? [] : served
+      ? [muxedStream(await signedMediaUrl(origin, userId, row.video_id), served.height, DOWNLOAD_CODECS)]
+      : await relayStreams(userId, row.video_id, origin),
     // Separate video-only tracks would need assembly this server does not do; the muxed file is the whole offer.
     adaptiveFormats: [] as unknown[],
     captions: await Promise.all(tracks.map(async (track) => ({

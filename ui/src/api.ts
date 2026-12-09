@@ -110,7 +110,6 @@ import {
   type VideoSubtitle,
   type YtdlpConfig,
   type YtdlpUpdateResult,
-  type InvidiousTokenState,
 } from "./apiTypes";
 import type { ChannelPost } from "./channelPostTypes";
 import type { ExternalSearch, SearchProviderDescription } from "./searchProviderTypes";
@@ -131,11 +130,6 @@ export const api = {
   health: () => http<AppHealth>("/health"),
   clusterStatus: () => http<ClusterStatus>("/cluster/status"),
   databaseStatus: () => http<DatabaseStatus>("/database/status"),
-  invidiousToken: () => http<InvidiousTokenState>("/invidious/token"),
-  // The only moment the token is readable: what is stored is a keyed hash, so
-  // asking again mints a new one and revokes this.
-  mintInvidiousToken: () => http<{ token: string }>("/invidious/token", { method: "POST" }),
-  revokeInvidiousToken: () => http<{ ok: boolean }>("/invidious/token", { method: "DELETE" }),
   migrateDatabaseToPostgres: (target_url: string) => http<{ receiptId: string; tables: number; rows: number; next: string }>("/database/migration/sqlite-to-postgres", { method: "POST", body: JSON.stringify({ target_url }) }),
   confirmDatabaseMigration: () => http<{ ok: true; status: DatabaseStatus }>("/database/migration/confirm", { method: "POST", body: "{}" }),
   backupOptions: () => http<BackupOptions>("/backup/options"),
@@ -205,9 +199,32 @@ export const api = {
       method: "POST",
       body: JSON.stringify(continuation ? { continuation } : {}),
     }),
-  youtubeSearch: (q: string) => http<{ results: SearchResult[]; channels: ChannelSearchResult[]; restricted?: boolean }>(`/search/youtube?q=${encodeURIComponent(q)}`),
-  searchSuggestions: (q: string, signal?: AbortSignal) =>
-    http<SearchSuggestionsResponse>(`/search/suggest?q=${encodeURIComponent(q)}`, { signal }),
+  youtubeSearch: (q: string) => http<{ results: SearchResult[]; channels: ChannelSearchResult[]; downloads_allowed?: boolean; downloads_enabled?: boolean; restricted?: boolean }>(`/search/youtube?q=${encodeURIComponent(q)}`),
+  searchProviders: () => http<{ providers: SearchProviderDescription[] }>("/search/providers"),
+  dailymotionContinue: () => http<{
+    videos: { videoId: string; title: string; channelTitle: string; thumbnail: string; durationSeconds: number | null; publishedAt: string | null; views: number | null }[];
+    progress: Record<string, { positionSeconds: number; durationSeconds: number }>;
+  }>("/dailymotion/continue"),
+  forgetDailymotionProgress: (id: string) => http<{ ok: true }>(
+    `/dailymotion/videos/${encodeURIComponent(id)}/progress`, { method: "DELETE" },
+  ),
+  dailymotionProgress: (ids: string[]) => http<{ progress: Record<string, { positionSeconds: number; durationSeconds: number | null; watched: boolean }> }>(
+    `/dailymotion/progress?ids=${encodeURIComponent(ids.join(","))}`,
+  ),
+  saveDailymotionProgress: (id: string, position: number, duration: number | null) => http<{ ok: true }>(
+    `/dailymotion/videos/${encodeURIComponent(id)}/progress`,
+    { method: "PUT", body: JSON.stringify({ position, duration }) },
+  ),
+  // The page names the language it is rendering in. What comes back is titled
+  // in that language, whatever the profile's stored setting happens to say.
+  searchExternal: (q: string, sources: string[], page = 1, language = "en") => http<ExternalSearch>(
+    `/search/external?q=${encodeURIComponent(q)}&page=${page}&hl=${encodeURIComponent(language)}${sources.length ? `&sources=${encodeURIComponent(sources.join(","))}` : ""}`,
+  ),
+  searchSuggest: (q: string, language: string, signal?: AbortSignal) =>
+    http<{ suggestions: string[]; channels: SearchSuggestChannel[] }>(
+      `/search/suggest?q=${encodeURIComponent(q)}&hl=${encodeURIComponent(language)}`,
+      { signal },
+    ),
   plugins: (options?: { fresh?: boolean }) => pageGet<{ plugins: PluginManifest[] }>("plugins", "/plugins", options),
   updatePlugin: (id: string, enabled: boolean) =>
     http<{ plugins: PluginManifest[] }>(`/plugins/${id}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
@@ -325,7 +342,9 @@ export const api = {
   testNotificationDelivery: () => http<{ ok: true }>("/notification-preferences/delivery/test", { method: "POST", body: "{}" }),
   live: () => http<{ videos: Video[] }>("/live"),
   channelLive: (id: string) => http<{ videos: Video[] }>(`/channels/${id}/live`),
-  video: (id: string) => sharedGet<{ video: Video; related: Video[] }>(`video:${id}`, `/videos/${id}`),
+  video: (id: string) => sharedGet<{ video: Video; related: Video[]; related_external?: SearchResult[]; related_pending?: boolean; downloads_allowed?: boolean; downloads_enabled?: boolean }>(`video:${id}`, `/videos/${id}`),
+  videoSuggestions: (id: string, refresh = false) =>
+    http<{ suggestions: SearchResult[]; downloads_allowed?: boolean; downloads_enabled?: boolean }>(`/videos/${id}/suggestions${refresh ? "?refresh=1" : ""}`),
   /** `limit` overrides the profile's comment count; "Load more" asks for a larger one. */
   videoComments: (id: string, sort: VideoCommentSort = "top", refresh = false, limit?: number) =>
     http<VideoCommentsResponse>(`/videos/${id}/comments?sort=${sort}${refresh ? "&refresh=1" : ""}${limit ? `&limit=${limit}` : ""}`),
@@ -527,8 +546,6 @@ export const api = {
     http<{ playlist: UserPlaylist }>("/playlists/from-session-queue", { method: "POST", body: JSON.stringify(p) }),
   // The whole order, not a move: a move only means something against the list
   // the reader was looking at, and that list can have changed in another tab.
-  reorderUserPlaylist: (id: number, videoIds: string[]) =>
-    http<{ video_ids: string[] }>(`/playlists/${id}/order`, { method: "PUT", body: JSON.stringify({ video_ids: videoIds }) }),
   updateUserPlaylist: (id: number, p: Partial<Pick<UserPlaylist, "name" | "icon" | "sort_order" | "offline_policy" | "download_quality">>) =>
     http<{ playlist: UserPlaylist }>(`/playlists/${id}`, { method: "PUT", body: JSON.stringify(p) }),
   deleteUserPlaylist: (id: number) => http(`/playlists/${id}`, { method: "DELETE" }),

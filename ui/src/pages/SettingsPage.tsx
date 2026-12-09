@@ -26,7 +26,6 @@ import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat, type
 import { formatAppDate } from "../dateTime";
 import { mergeRemoteChangelog } from "../changelog";
 import DatabaseSettings from "../components/DatabaseSettings";
-import InvidiousAccess from "../components/InvidiousAccess";
 import { FollowedPlaylistSettingsList } from "../components/settings/FollowedPlaylistSettingsList";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
@@ -355,16 +354,6 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
               <ShieldCheck /> {t("unlockSettings")}
             </Button>
           </div>
-        </SettingsSection>
-      )}
-
-      {/* A profile's own way into an app, minted by whoever the profile is —
-          not by an administrator on their behalf. It had been sitting in the
-          Profiles tab, which is the one tab a profile without administration
-          rights never sees: the people who needed it could not reach it. */}
-      {!isCurrentTabLocked && tab === "clients" && (
-        <SettingsSection>
-          <InvidiousAccess showToast={showToast} />
         </SettingsSection>
       )}
 

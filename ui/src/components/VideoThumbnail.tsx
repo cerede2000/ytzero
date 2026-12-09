@@ -62,11 +62,10 @@ export function VideoThumbnail({
   alt = "",
   loading,
   draggable,
-  fallbackSrc,
   children,
 }: {
   src: string;
-  /** Original artwork when a replacement frame is unavailable. */
+  /** Shown when `src` renders nothing — a replacement that came back empty; the original artwork. */
   fallbackSrc?: string;
   watched: boolean;
   progress?: number | null;
@@ -74,52 +73,8 @@ export function VideoThumbnail({
   alt?: string;
   loading?: "eager" | "lazy";
   draggable?: boolean;
-  /** Shown when `src` renders nothing — a replacement that came back empty. */
-  fallbackSrc?: string;
   children?: ReactNode;
 }) {
-  const [image, setImage] = useState(() => ({ source: fallbackSrc ? "" : src, displayedSource: videoThumbnail(src, fallbackSrc ? { onMiss: "error" } : undefined), fallbackAttempted: false }));
-
-  useEffect(() => {
-    if (image.source === src) return;
-    let cancelled = false;
-    let retry: number | undefined;
-    const replacement = videoThumbnail(src, fallbackSrc ? { onMiss: "error" } : undefined);
-    const load = () => {
-      const preloaded = new Image();
-      preloaded.onload = () => {
-        if (!cancelled) setImage({ source: src, displayedSource: replacement, fallbackAttempted: false });
-      };
-      preloaded.onerror = () => {
-        if (cancelled) return;
-        if (fallbackSrc && src.includes("dearrow-thumb.ajay.app/")) {
-          retry = setTimeout(() => {
-            // Bypass the browser's cached 204 while the proxy retries the origin.
-            const second = new Image();
-            const retried = `${replacement}${replacement.includes("?") ? "&" : "?"}retry=1`;
-            second.onload = () => {
-              if (!cancelled) setImage({ source: src, displayedSource: retried, fallbackAttempted: false });
-            };
-            second.src = retried;
-          }, 12_000);
-        }
-      };
-      preloaded.src = replacement;
-    };
-    load();
-    return () => { cancelled = true; clearTimeout(retry); };
-  }, [src, fallbackSrc, image.source]);
-
-  const handleImageError = () => {
-    setImage((current) => {
-      if (current.displayedSource === NO_VIDEO_THUMBNAIL) return current;
-      const fallback = !current.fallbackAttempted && (fallbackSrc || youtubeThumbnailFallback(src));
-      return fallback
-        ? { ...current, displayedSource: img(fallback), fallbackAttempted: true }
-        : { ...current, displayedSource: NO_VIDEO_THUMBNAIL, fallbackAttempted: true };
-    });
-  };
-
   const classes = VARIANT_CLASSES[variant];
   /*
    * An image that renders nothing must not leave a hole.

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { shouldDriveYouTubePlayer } from "./watchPlayerDrive";
 import confetti from "canvas-confetti";
 import { emit, emitToast, subscribe } from "../events";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
@@ -14,7 +13,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { parseVideoDurationSeconds } from "../components/VideoCard";
 import { img } from "../img";
-import { resolvePlayerKind, shouldLatchCompletedDownload, type WatchSourceMode } from "./watchPlayerMode";
+import { embedKnownToRefuse, resolvePlayerKind, shouldLatchCompletedDownload, youtubeEmbedMounted, type WatchSourceMode } from "./watchPlayerMode";
 import { normalizeSponsorSegments } from "../sponsorblock";
 import { markYouTubeUrl } from "../youtubeUrl";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat } from "../playerScreenshot";
@@ -41,9 +40,9 @@ import { canUseWatchAudioMode } from "./watchAudioMode";
 import { useWatchPlaybackPosition } from "./useWatchPlaybackPosition";
 import { useYouTubeMediaSession } from "./useYouTubeMediaSession";
 import { resolveShortcutBindings, SHORTCUT_CLOSE_EVENT, shortcutActionMatches } from "../keyboardShortcuts";
+import { resolvePlayerLanguage } from "../../../shared/playerLanguage";
 import { remoteNavigationOn } from "../remoteNavigationMode";
 import { normalizeWatchCommentsMode } from "../../../shared/watchComments";
-import { resolvePlaybackLanguage } from "../../../shared/uiLanguages";
 
 const CINEMA_MODE_KEY = "watchCinemaMode";
 const UPCOMING_STATUS_REFRESH_MS = 60_000;
@@ -233,6 +232,9 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const [youtubeError, setYoutubeError] = useState<number | null>(null);
 
   const downloadPollGenerationRef = useRef(0);
+  // The embed said it cannot play (removed/private, or embedding disabled).
+  // With streaming on, that is the cue to drop to the direct stream instead.
+  const [iframeFallback, setIframeFallback] = useState(false);
   const downloadRequestInFlightRef = useRef<string | null>(null);
   // Path to the next playlist video, read by the player's onStateChange when a
   // video ends. A ref keeps the player effect free of playlist dependencies.
@@ -355,7 +357,6 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const playerKind = resolvePlayerKind({
     hasVideo: !!matchingVideo,
     isLocal: matchingVideo?.local_source === 1,
-    embeddable: matchingVideo?.embeddable,
     isLive: matchingVideo?.live_status === "live" || matchingVideo?.live_status === "upcoming",
     isUpcoming: matchingVideo?.live_status === "upcoming",
     downloadStatus,
@@ -374,7 +375,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // the iframe to report it means showing YouTube's own refusal notice first
     // — a dead end presented as the outcome, when the direct stream was always
     // going to be the answer.
-    iframeFallback: iframeFallback || matchingVideo?.embeddable === 0,
+    iframeFallback: embedKnownToRefuse(iframeFallback, matchingVideo?.embeddable),
     // Only audio mode waits. It needs the row twice over — to know whether it
     // is even allowed, and to ask the server for the track — so the embed
     // would play a second of video at someone who asked not to see any.
@@ -439,8 +440,9 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     channelMode: video?.channel_caption_mode,
     channelLanguage: video?.channel_caption_language,
     playerCc: settings?.player_cc,
-    playerCcLang: resolvePlaybackLanguage(settings?.player_cc_lang, language),
-    playerHl: resolvePlaybackLanguage(settings?.player_hl, language),
+    // Our player language layer decides both before upstream's fallback chain sees them.
+    playerCcLang: resolvePlayerLanguage(settings?.player_cc_lang, playerLanguage),
+    playerHl: playerLanguage,
   });
   const channelCaptionsOff = captions.channelOff;
   const captionsDefaultOn = captions.defaultOn;
@@ -793,8 +795,12 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       .then((r) => {
         if (cancelled) return;
         setVideo(r.video);
-        setRelated(r.related);
         recordVisit();
+        if (suggestionsFor.current !== id) {
+          setRelated(withSuggestions(r.related, r.related_external, { allowed: r.downloads_allowed, enabled: r.downloads_enabled }));
+          setRelatedFromYoutube((r.related_external?.length ?? 0) > 0);
+        }
+        setRelatedPending(Boolean(r.related_pending));
         // External video already in DB but its RSS siblings were cleared:
         // refresh them in the background so the "related" panel refills.
         if (r.video.external && r.video.local_source !== 1 && r.related.length === 0) {
@@ -818,7 +824,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
                 setVideo(full.video);
                 // The import has just created the row, so the visit has
                 // somewhere to point now.
-                recordVisit(id);
+                recordVisit();
                 if (suggestionsFor.current !== id) setRelated(withSuggestions(full.related, full.related_external, { allowed: full.downloads_allowed, enabled: full.downloads_enabled }));
                 setRelatedPending(Boolean(full.related_pending));
                 setMissingVideoId(null);
@@ -835,27 +841,25 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     return () => { cancelled = true; };
   }, [id, loadAttempt]);
 
-  // A stream starts and ends on YouTube's clock, not ours. Follow its status so
-  // the player and chat switch over without a reload; a scheduled stream is
-  // also re-checked on a timer, because nothing announces when it begins.
-  const liveStatus = matchingVideo?.live_status;
+  /**
+   * Start resolving the track the moment the page opens.
+   *
+   * The player asks for it when it mounts, which is a second or two later:
+   * the row has to arrive, the component has to be fetched and rendered, and
+   * only then does the request leave. The server coalesces identical asks, so
+   * making it here costs nothing and the player finds the work already under
+   * way — or done.
+   */
+  const warmedAudioRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!id || (liveStatus !== "upcoming" && liveStatus !== "live")) return;
-    let cancelled = false;
-    const refresh = () => {
-      api.video(id).then(({ video: fresh }) => {
-        if (cancelled) return;
-        setVideo((current) => current?.video_id === fresh.video_id && current.live_status !== fresh.live_status ? fresh : current);
-      }).catch(() => {});
-    };
-    const unsubscribe = subscribeServerEvent("live", refresh);
-    const timer = liveStatus === "upcoming" ? window.setInterval(refresh, UPCOMING_STATUS_REFRESH_MS) : undefined;
-    return () => {
-      cancelled = true;
-      unsubscribe();
-      if (timer !== undefined) window.clearInterval(timer);
-    };
-  }, [id, liveStatus]);
+    if (!id || !audioModeRequested || warmedAudioRef.current === id) return;
+    // Not for a video that is here: its track is in the file the player is
+    // about to read, and warming would send YouTube a question about a video
+    // nobody is going to ask it for.
+    if (!matchingVideo || downloadStatus === "done") return;
+    warmedAudioRef.current = id;
+    void fetch(api.audioHlsUrl(id), { method: "HEAD" }).catch(() => {});
+  }, [audioModeRequested, downloadStatus, id, matchingVideo]);
 
 
   /**
@@ -923,6 +927,28 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       .finally(() => setRefreshingSuggestions(false));
   }, [id, refreshingSuggestions]);
 
+  // A stream starts and ends on YouTube's clock, not ours. Follow its status so
+  // the player and chat switch over without a reload; a scheduled stream is
+  // also re-checked on a timer, because nothing announces when it begins.
+  const liveStatus = matchingVideo?.live_status;
+  useEffect(() => {
+    if (!id || (liveStatus !== "upcoming" && liveStatus !== "live")) return;
+    let cancelled = false;
+    const refresh = () => {
+      api.video(id).then(({ video: fresh }) => {
+        if (cancelled) return;
+        setVideo((current) => current?.video_id === fresh.video_id && current.live_status !== fresh.live_status ? fresh : current);
+      }).catch(() => {});
+    };
+    const unsubscribe = subscribeServerEvent("live", refresh);
+    const timer = liveStatus === "upcoming" ? window.setInterval(refresh, UPCOMING_STATUS_REFRESH_MS) : undefined;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      if (timer !== undefined) window.clearInterval(timer);
+    };
+  }, [id, liveStatus]);
+
   // When a video finishes: record completion, advance the playlist if any.
   const handleEnded = useCallback(() => {
     if (!id) return;
@@ -940,7 +966,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // A watch room is tied to one video. Keep the ended player and chat in
     // place instead of silently navigating the host away from every guest.
     if (watchTogetherRoomId) return leaveEmbedFullscreen();
-    if (nextInPlaylistRef.current) navigate(nextInPlaylistRef.current, { state: { watchAutoplayTransition: true } });
+    if (nextInPlaylistRef.current) navigate(nextInPlaylistRef.current, { state: { fromStart: true, watchAutoplayTransition: true } });
     else if (queueEndAction === "advance") playNextQueueVideo();
     else {
       leaveEmbedFullscreen();
@@ -953,7 +979,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
   const playNextVideo = useCallback(() => {
     if (watchTogetherRoomId) return;
-    if (nextPlaylistPath) navigate(nextPlaylistPath, { state: { watchAutoplayTransition: true } });
+    if (nextPlaylistPath) navigate(nextPlaylistPath, { state: { fromStart: true, watchAutoplayTransition: true } });
     else playNextQueueVideo();
   }, [navigate, nextPlaylistPath, playNextQueueVideo, watchTogetherRoomId]);
 
@@ -1083,8 +1109,10 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   // Keep the YouTube iframe alive while the next route's metadata loads, so a
   // playlist or queue advance does not tear it down and drop fullscreen. It is
   // released only when another source replaces YouTube or the page is left.
-  const restrictedPlayer = membersOnlyNotice || (privateVideoNotice && playerKind !== "direct");
-  const youtubeMounted = shellReady && !audioActive && !restrictedPlayer && (playerKind === "youtube" || !playerTargetId);
+  const restrictedPlayer = membersOnlyNotice || privateVideoNotice;
+  // A page that has given up on the video swaps the embed for a notice, which the embed would
+  // otherwise outlive: youtubeEmbedMounted says no then, so the effect owning the embed destroys it.
+  const youtubeMounted = youtubeEmbedMounted({ shellReady, audioActive, restrictedPlayer: Boolean(restrictedPlayer), videoUnavailable: Boolean(videoUnavailable), playerKind, playerTargetId });
   const youtubePlayer = useWatchYouTubePlayer({
     enabled: youtubeMounted,
     target: playerKind === "youtube" && playerTargetId ? {
@@ -1096,7 +1124,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     wrapRef: ytWrapRef,
     playerRef,
     title: matchingVideo?.title ?? "",
-    language: settings?.player_hl ? resolvePlaybackLanguage(settings.player_hl, language) : undefined,
+    language: playerLanguage,
     quality: settings?.player_quality,
     getSpeed: () => Number(speedRef.current),
     captionsOn: captionsDefaultOn,
@@ -1108,10 +1136,9 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     onAutoplayBlocked: () => setYoutubeAutoplayBlocked(true),
     onError: (code) => {
       setYoutubeError(code);
-      if (shouldFallbackToDirectStream(code)) {
-        capturePlaybackPosition();
-        setDirectFallback(true);
-      }
+      // 100 = removed/private, 101/150 = embedding disabled: the embed will
+      // never play this, so let the direct stream take over when it can.
+      if (code === 100 || code === 101 || code === 150) setIframeFallback(true);
     },
   });
 
@@ -1221,7 +1248,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
     // Decision/waiting/blocked panels have no player to drive. Audio mode swaps
     // the iframe for the standalone <audio> proxy, so no YouTube player exists.
-    if (playerKind === "local" || playerKind === "stream" || playerKind === "direct" || playerKind === "youtube" || audioActive) {
+    if (playerKind === "local" || playerKind === "stream" || playerKind === "youtube" || audioActive) {
       // LocalPlayer renders the <video> itself and fills playerRef via its ref;
       // useWatchYouTubePlayer does the same for the YouTube iframe.
       // In "stream" mode the duration is unknown, so poll() self-skips progress
@@ -1382,7 +1409,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       else if (matches("previousVideo", e)) { e.preventDefault(); if (!e.repeat && canPlayPreviousVideo) playPreviousVideo(); }
       else if (matches("nextVideo", e)) { e.preventDefault(); if (!e.repeat && canPlayNextVideo) playNextVideo(); }
       else if (matches("close", e)) { if (closeWatchMode() || !remoteNavigationOn()) e.preventDefault(); }
-      else if (matches("toggleFullscreen", e) && playerKind !== "local" && playerKind !== "stream" && playerKind !== "direct") {
+      else if (matches("toggleFullscreen", e) && playerKind !== "local" && playerKind !== "stream") {
         e.preventDefault();
         if (!e.repeat) {
           const el = playerWrapRef.current ?? document.documentElement;
@@ -1558,7 +1585,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
   useDocumentTitle((video?.title ?? videoInfo?.title ?? "").trim() || (id ? `Video ${id}` : "Video"));
 
-  if (!shellReady) return null;
+  if (!shellReady && !routePreview) return null;
 
   const reload = () => video && api.video(video.video_id).then((r) => setVideo(r.video));
 

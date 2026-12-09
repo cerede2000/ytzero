@@ -6,8 +6,8 @@ import { database } from "../database";
 import { getUserSetting } from "../db";
 import { log } from "../logger";
 import { childLocalOnly, isChildUser } from "../childTime";
-import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
-import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, fetchSubtitleSidecars, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listSubtitleFiles, liveStreamEnabled, prioritizeDownload, removeDownload, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
+import { DOWNLOADS_ADMIN_SETTING_KEYS, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled, dlSettings } from "../downloadConfig";
+import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, getDirectVideoResponse, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listSubtitleFiles, liveStreamEnabled, prioritizeDownload, removeDownload, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus, fetchSubtitleSidecars } from "../downloader";
 import { createDownloadRule, deleteDownloadRule, DownloadRuleValidationError, listDownloadRules, previewDownloadRule, updateDownloadRule, type DownloadRuleInput } from "../downloadRules";
 import { availableSubtitlesForVideo, invalidateSubtitleAvailability, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
 import { subtitleLanguageLabel } from "../subtitleLanguages";
@@ -21,11 +21,11 @@ import { registerDirectVideoRoutes } from "./directVideoRoutes";
 import { registerLiveVideoRoutes } from "./liveVideoRoutes";
 import { registerYtdlpUpdateRoutes } from "./ytdlpUpdateRoutes";
 import { ytdlpUpdateChannel, ytdlpUpdateIntervalDays } from "../ytdlpUpdater";
-import { ensureOnDemandVideo, OnDemandVideoImportError } from "../onDemandVideoImport";
-import { isLocalChannelId } from "../localChannels";
 import type { DownloadQuality } from "../downloadSettings";
-import { invalidateYouTubeCookieHealth, youtubeCookieHealth } from "../youtubeCookieJar";
-import { resolvePlaybackLanguage } from "../../../shared/uiLanguages";
+import { normalizeLanguage } from "../../../shared/uiLanguages";
+import { resolvePlayerLanguage } from "../../../shared/playerLanguage";
+import { invalidateYouTubeCookieHealth, knownYouTubeCookieRecognition, youtubeCookieHealth } from "../youtubeCookieJar";
+import { isLocalChannelId } from "../localChannels";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
@@ -448,9 +448,10 @@ async function subtitlePreferences(userId: number, videoId: string): Promise<str
     FROM videos v LEFT JOIN user_channels uc ON uc.channel_id=v.channel_id AND uc.user_id=?
     WHERE v.video_id=?
   `).get(userId, videoId) as { caption_mode: string | null; caption_language: string | null } | null;
+  const profileLanguage = normalizeLanguage(getUserSetting(userId, "language"));
   const preferences = [
-    resolvePlaybackLanguage(getUserSetting(userId, "player_cc_lang"), getUserSetting(userId, "language")),
-    resolvePlaybackLanguage(getUserSetting(userId, "player_hl"), getUserSetting(userId, "language")),
+    resolvePlayerLanguage(getUserSetting(userId, "player_cc_lang"), profileLanguage),
+    resolvePlayerLanguage(getUserSetting(userId, "player_hl"), profileLanguage),
     ...String(settings.sub_langs ?? "").split(",").map((language) => language.trim()),
     row?.caption_mode === "language" ? row.caption_language : null,
   ].filter((language): language is string => typeof language === "string" && language.length > 0);

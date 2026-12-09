@@ -23,7 +23,6 @@ import {
   DISCOVERY_SETTINGS,
   NOTIFICATION_PROVIDER_SETTINGS,
   PLUGINS,
-  SEARCH_SUGGEST_SETTINGS,
   PLUGIN_TEXT,
   RELATED_SETTINGS,
   SEARCH_SUGGEST_SETTINGS,
@@ -331,13 +330,17 @@ export const PLUGIN_BACKUP_ADAPTERS: readonly PortablePluginBackupAdapter[] = [
     scope: "profile",
     schemaVersion: 1,
     async export(userId) {
-      return { settings: (await getPluginSettings(userId, "search-suggest")).settings };
+      // The archive speaks the names every instance reads (`language`, `limit`), whatever this one stores them under.
+      const settings = (await getPluginSettings(userId, "search-suggest")).settings;
+      return { settings: { language: settings.suggestion_language, limit: settings.suggestion_limit } };
     },
     async restore(userId, value) {
       const input = value && typeof value === "object" ? value as { settings?: Record<string, unknown> } : {};
+      const saved = input.settings ?? {};
+      // Older archives of this fork wrote the stored names; both are read.
       await setPluginSettings(userId, "search-suggest", {
-        language: input.settings?.language,
-        limit: input.settings?.limit,
+        suggestion_language: saved.language ?? saved.suggestion_language,
+        suggestion_limit: saved.limit ?? saved.suggestion_limit,
       });
     },
   },

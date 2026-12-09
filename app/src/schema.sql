@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS videos (
   -- YouTube translates a title into the language it is asked in, and this
   -- library is kept in one language. See title_original.
   title        TEXT NOT NULL DEFAULT '',
+  -- The title as the uploader wrote it, in whatever language that is. It is
+  -- not for showing: it is how a retitled upload is told apart from a title
+  -- this instance translated, which the sources that never translate — the
+  -- channel feed, oEmbed — cannot otherwise distinguish.
+  title_original TEXT,
   -- Uploader title from RSS/player/oEmbed, independent of translated display title.
   uploader_title TEXT,
   description  TEXT NOT NULL DEFAULT '',

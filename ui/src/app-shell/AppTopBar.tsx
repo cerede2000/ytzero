@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, Play, RefreshCw } from "lucide-react";
 import type { ProfilePermissions } from "../api";
 import { emit, subscribe } from "../events";
 import { useI18n } from "../i18n";
 import ProfileMenu from "../components/ProfileMenu";
-import AppSearchBox from "../components/AppSearchBox";
-import { useI18n } from "../i18n";
+import AppSearchBox from "./AppSearchBox";
 import { SeasonalLogoAccessory, SeasonalTopbarParticles, useSeasonalLogoTheme } from "../seasonal/SeasonalEffects";
 import { toggleSidebar } from "./sidebarVisibility";
 import SessionPlayQueueMenu from "./SessionPlayQueueMenu";
@@ -48,7 +47,6 @@ export default function AppTopBar({
   incognito,
   onIncognitoChange,
 }: AppTopBarProps) {
-  const { t } = useI18n();
   const seasonalLogoTheme = useSeasonalLogoTheme();
   const seasonal = incognito ? null : seasonalLogoTheme; // incognito keeps its own logo
   const location = useLocation();
@@ -98,7 +96,6 @@ export default function AppTopBar({
     };
   }, []);
 
-
   return (
     <div
       className={`topbar${solid ? " topbar--solid" : ""}${incognito ? " topbar--incognito" : ""}${feedRefreshing ? " topbar--feed-refreshing" : ""}`}
@@ -144,8 +141,8 @@ export default function AppTopBar({
         <span className="logo-text">{appName}</span>
       </Link>
       <span className="topbar-refresh-progress" aria-hidden="true" />
-      <AppSearchBox value={q} onChange={setQ} />
-      <SessionPlayQueueMenu />
+      <AppSearchBox />
+      {!isChildProfile && <SessionPlayQueueMenu />}
       <ProfileMenu
         isAdmin={isAdmin}
         isChildProfile={isChildProfile}

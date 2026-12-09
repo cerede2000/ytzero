@@ -20,6 +20,8 @@ import { Button, ButtonLink, Divider, EmptyState, IconButton, RevealRegion } fro
 import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
 import { filterChannelsByTags } from "./feedChannelFilter";
+import { videoFromDailymotion } from "../dailymotionCards";
+import { mergeByRank, providerPath, type SearchProviderDescription } from "../searchProviderTypes";
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
 import { groupFeedByDay } from "./feedDayGroups";
 import type { ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
@@ -167,6 +169,18 @@ export default function FeedPage({
   const [inProgress, setInProgress] = useState<Video[]>(() => shelfCache.inProgress ?? []);
   useEffect(() => { shelfCache.queued = queued; }, [queued]);
   useEffect(() => { shelfCache.inProgress = inProgress; }, [inProgress]);
+  const navigate = useNavigate();
+  /*
+   * Dailymotion's own, kept beside rather than inside.
+   *
+   * They have no row in the library, so they cannot come from the query that
+   * builds the shelf; what they do have is a position under this reader's
+   * name, which is the whole of what a shelf of things to carry on with
+   * needs. Held apart here, removing the experiment is removing this state
+   * and the merge below.
+   */
+  const [dailymotionInProgress, setDailymotionInProgress] = useState<Video[]>([]);
+  const [dailymotionProvider, setDailymotionProvider] = useState<SearchProviderDescription | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTags, setSelectedTags] = useState<number[]>(() => {
     try { return JSON.parse(sessionStorage.getItem("feedTags") ?? "[]"); } catch { return []; }
@@ -471,6 +485,18 @@ export default function FeedPage({
   const continueVideos = keepWatchedInFeed
     ? inProgress.filter((video) => !feedIds.has(video.video_id))
     : inProgress;
+  /*
+   * One shelf, two origins, merged by rank.
+   *
+   * Each list arrives in its own order of last watched, and there is no shared
+   * instant to sort them against — the library's shelf does not carry one out
+   * to the page. Alternating keeps both orders intact and gives neither the
+   * head of the shelf for being somebody's.
+   */
+  const resumable = mergeByRank([
+    continueVideos.map((video) => ({ video, provider: null as SearchProviderDescription | null })),
+    dailymotionInProgress.map((video) => ({ video, provider: dailymotionProvider })),
+  ]);
   const inProgressIds = new Set(continueVideos.map((video) => video.video_id));
   const feedVideos = videos.filter((video) => !inProgressIds.has(video.video_id));
   const showQueuedSection = dueQueuedVideos.length > 0 && selectedTags.length === 0;
@@ -478,7 +504,7 @@ export default function FeedPage({
     ? groupFeedByDay(feedVideos, (video) => feedSort === "arrival" ? video.found_at : video.published_at, new Date(), timeZone)
     : null;
   // A labelled day divider already separates the prelude shelves from the feed.
-  const showFeedPreludeDivider = (continueVideos.length > 0 || showQueuedSection) && !feedDayGroups?.length;
+  const showFeedPreludeDivider = (resumable.length > 0 || showQueuedSection) && !feedDayGroups?.length;
   const inProgressQueue: PlaybackQueueContext = { version: 1, kind: "in-progress" };
   const dueQueuedQueue: PlaybackQueueContext = { version: 1, kind: "watchlist", sort: "schedule", dueOnly: true };
   const renderFeedCard = (v: Video) => (
@@ -532,7 +558,7 @@ export default function FeedPage({
 
       {showTopChannels && <ChannelAvatarRow selectedTags={selectedTags} />}
 
-      <RevealRegion open={continueVideos.length > 0}>
+      <RevealRegion open={resumable.length > 0}>
         <div className="continue-watching-section">
           <div className="time-section-header">
             <Clock size={16} />
@@ -544,9 +570,8 @@ export default function FeedPage({
               className={`h-scroll-row h-scroll-row--${gridSize} mobile-preview-row${inProgressExpanded ? " is-expanded" : ""}`}
               ref={inProgressScroll.ref}
             >
-              {continueVideos.map((v) => (
-                <div key={v.video_id} className="h-scroll-card" style={{ width: hCardWidth }}>
-                  <VideoCard video={v} onPlay={(video) => onPlay(video, video.playback_context ?? inProgressQueue)} onChanged={handleInProgressChanged} />
+              {resumable.map(({ video: v, provider }) => (
+                <div key={`${provider?.id ?? "library"}:${v.video_id}`} className="h-scroll-card" style={{ width: hCardWidth }}>
                   {/*
                     Leaving this shelf is not rejecting the video or claiming to
                     have finished it — the two the card already offers. It is "I
@@ -576,7 +601,7 @@ export default function FeedPage({
               ))}
             </div>
           </div>
-          {continueVideos.length > 3 && (
+          {resumable.length > 3 && (
             <div className="mobile-preview-toggle">
               <Button
                 size="sm"

@@ -318,9 +318,9 @@ api.get("/channels/:id/about", async (c) => {
   // UI has loaded (NULL is_short counts as a regular video, matching the UI).
   const row = await database.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND COALESCE(is_short, 0) = 0 THEN 1 ELSE 0 END), 0) AS videos,
-      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND is_short = 1 THEN 1 ELSE 0 END), 0) AS shorts,
-      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND (published_at IS NULL OR published_at = '') THEN 1 ELSE 0 END), 0) AS processing
+      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND COALESCE(is_private, 0) = 0 AND published_at IS NOT NULL AND published_at != '' AND COALESCE(is_short, 0) = 0 THEN 1 ELSE 0 END), 0) AS videos,
+      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND COALESCE(is_private, 0) = 0 AND published_at IS NOT NULL AND published_at != '' AND is_short = 1 THEN 1 ELSE 0 END), 0) AS shorts,
+      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND COALESCE(is_private, 0) = 0 AND (published_at IS NULL OR published_at = '') THEN 1 ELSE 0 END), 0) AS processing
     FROM videos WHERE channel_id = ?
   `).get(channelId) as { videos: number; shorts: number; processing: number };
   const counts = row;
@@ -635,7 +635,7 @@ api.get("/channels/recent", async (c) => {
   const uid = currentUserId(c);
   // Sidebar ordering is navigation, not the main feed. Keep it stable by using
   // the latest regular upload regardless of the Shorts feed policy.
-  const shortsFilter = "AND COALESCE(is_short, 0) = 0 AND is_private = 0 AND is_unavailable = 0";
+  const shortsFilter = "AND COALESCE(is_short, 0) = 0 AND COALESCE(is_unavailable, 0) = 0 AND COALESCE(is_private, 0) = 0";
   // The latest regular upload per channel is found by walking idx_videos_channel_published
   // from the newest date, so each channel costs a few index steps rather than a sort of all
   // its videos. Uploads without a publication date sort after dated ones.

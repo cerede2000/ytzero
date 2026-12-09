@@ -4,7 +4,9 @@ import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttemp
 import { safeGoogleVideoUrl } from "./audioUpstreamUrl";
 import { ytdlpAttemptArgs } from "./downloadConfig";
 import { parseYtdlpHttpHeaders, type YtdlpHttpHeaders } from "./ytdlpHttpHeaders";
-import { preferredAudioLanguage } from "./audioLanguage";
+import { audioLanguageFor, audioSelectorFor } from "./audioTrackLanguage";
+import { potArgsFor } from "./ytdlpPotProvider";
+import { recordVideoGone } from "./videoGoneOnPlayback";
 
 export interface AudioSource {
   url: string;
@@ -61,11 +63,10 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
         userId, videoId, reason, usedCookies: useCookies, ...extra,
       });
     };
-    const language = preferredAudioLanguage(userId);
     const args = [
       `https://www.youtube.com/watch?v=${videoId}`,
       "--ignore-config", "--no-playlist", "--no-warnings",
-      "-f", `bestaudio[acodec^=mp4a][language^=${language}]/bestaudio[ext=m4a][language^=${language}]/bestaudio[acodec^=mp4a]/bestaudio[ext=m4a]/140`,
+      "-f", audioSelectorFor(audioLanguageFor(userId)),
       "--print", "urls",
       "--print", "%(ext)s",
       "--print", "%(http_headers)j",

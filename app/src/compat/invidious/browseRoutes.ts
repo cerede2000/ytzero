@@ -4,6 +4,10 @@ import { database } from "../../database";
 import { getUserSetting } from "../../db";
 import { log } from "../../logger";
 import { ensureOnDemandVideo } from "../../onDemandVideoImport";
+import { SEARCH_PROVIDERS } from "../../searchProviderCatalog";
+import { searchAcrossProviders } from "../../searchProviders";
+import { durationSeconds } from "../../shortClassification";
+import { panelLanguage } from "../../relatedVideoText";
 import { searchQuerySuggestions } from "../../searchSuggestions";
 import { videoSelect } from "../../videoSelect";
 import { searchYouTube, type ChannelSearchResult, type SearchResult } from "../../youtube";
@@ -17,12 +21,15 @@ import {
   PAGE_SIZE,
   type ChannelTab,
 } from "./catalogQueries";
+import { dailymotionDetail, dailymotionIdFrom, prefixedDailymotionId } from "./dailymotion";
 import { authenticated, errorMessage } from "./routeSupport";
 import { servedDownload } from "./servedDownload";
 import {
   channelFromRow,
   channelFromSearchResult,
   commentsFrom,
+  interleave,
+  videoFromDailymotion,
   videoFromSearchResult,
   type ChannelRowLike,
 } from "./shapes";
@@ -54,14 +61,37 @@ export function registerBrowseRoutes(app: Hono): void {
     if (!query || type === "playlist" || pageNumber(c.req.query("page")) > 1) return c.json([]);
     let found: { results: SearchResult[]; channels: ChannelSearchResult[] };
     try {
-      found = await searchYouTube(query, userId);
+      found = await searchYouTube(query, panelLanguage(getUserSetting(userId, "language")));
     } catch (error) {
       log.warn("invidious.search_failed", { error: errorMessage(error) });
       return c.json({ error: "search unavailable" }, 502);
     }
+    /*
+     * Dailymotion beside YouTube, as the web search does. A client has no notion
+     * of where a result came from: the author line says it, the `dm-` id tells
+     * this server (see `videoFromDailymotion`). A provider that fails costs
+     * only its own results.
+     */
+    const dailymotion = type === "channel" ? [] : await searchAcrossProviders(
+      query,
+      SEARCH_PROVIDERS.filter((provider) => provider.id === "dailymotion"),
+      1,
+      userId,
+    ).then(({ found: byProvider }) => byProvider.dailymotion?.results ?? []).catch(() => []);
     return c.json([
       ...(type === "video" ? [] : found.channels.map(channelFromSearchResult)),
-      ...(type === "channel" ? [] : found.results.map((result) => videoFromSearchResult(result))),
+      ...(type === "channel" ? [] : interleave([
+        found.results.map((result) => videoFromSearchResult(result)),
+        dailymotion.map((result) => videoFromDailymotion({
+          videoId: result.videoId,
+          title: result.title,
+          channelTitle: result.channelTitle,
+          thumbnail: result.thumbnail,
+          durationSeconds: durationSeconds(result.duration),
+          publishedAt: result.publishedAt ?? null,
+          views: result.viewCount,
+        }, prefixedDailymotionId(result.videoId))),
+      ])),
     ]);
   }));
 
@@ -74,6 +104,12 @@ export function registerBrowseRoutes(app: Hono): void {
 
   app.get("/api/v1/videos/:id", authenticated(async (c, { userId }) => {
     const videoId = c.req.param("id") ?? "";
+    // A Dailymotion id is not in the library's id space: it is answered from Dailymotion, with an HLS manifest where the others have a file.
+    const dailymotion = dailymotionIdFrom(videoId);
+    if (dailymotion) {
+      const detail = await dailymotionDetail(dailymotion, requestOrigin(c));
+      return detail ? c.json(detail) : c.json({ error: "not found" }, 404);
+    }
     // Validated before anything is fetched: this is the one route where an id the library has never seen reaches YouTube.
     if (!validYouTubeVideoId(videoId)) return c.json({ error: "invalid video id" }, 400);
     // A video reached from search is not in the library yet; importing it is what opening it in the web interface does.

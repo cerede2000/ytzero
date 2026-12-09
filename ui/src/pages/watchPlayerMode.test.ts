@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolvePlayerKind, shouldLatchCompletedDownload } from "./watchPlayerMode";
+import { embedKnownToRefuse, resolvePlayerKind, shouldLatchCompletedDownload, youtubeEmbedMounted } from "./watchPlayerMode";
 
 const base = {
   hasVideo: true,
@@ -135,33 +135,6 @@ describe("resolvePlayerKind", () => {
 
 });
 
-describe("direct streaming", () => {
-  test("uses the direct player when it is the remote default and never for live video", () => {
-    expect(resolvePlayerKind({ ...base, defaultPlayer: "direct" })).toBe("direct");
-
-    expect(resolvePlayerKind({ ...base, defaultPlayer: "direct", isLive: true })).toBe("youtube");
-  });
-
-  test("avoids mounting a refused embed while preserving unknown legacy metadata", () => {
-    expect(resolvePlayerKind({ ...base, embeddable: 0 })).toBe("direct");
-    expect(resolvePlayerKind({ ...base, embeddable: null })).toBe("youtube");
-    expect(resolvePlayerKind({ ...base, embeddable: 1 })).toBe("youtube");
-    expect(resolvePlayerKind({ ...base, embeddable: 0, watchMode: "ask" })).toBe("choice");
-  });
-
-  test("falls back once from the embed only for its unavailable/embed-disabled errors", () => {
-    expect(resolvePlayerKind({ ...base, directFallback: true })).toBe("direct");
-    expect(shouldFallbackToDirectStream(100)).toBe(true);
-    expect(shouldFallbackToDirectStream(101)).toBe(true);
-    expect(shouldFallbackToDirectStream(150)).toBe(true);
-    expect(shouldFallbackToDirectStream(153)).toBe(false);
-  });
-
-  test("direct preference takes precedence over experimental downloading", () => {
-    expect(resolvePlayerKind({ ...base, defaultPlayer: "direct", streamingEnabled: true })).toBe("direct");
-  });
-});
-
 describe("shouldLatchCompletedDownload", () => {
   test("latches every completion observed by an active stream", () => {
     expect(shouldLatchCompletedDownload("stream", null, "done")).toBe(true);
@@ -174,5 +147,57 @@ describe("shouldLatchCompletedDownload", () => {
     expect(shouldLatchCompletedDownload("youtube", null, "done")).toBe(false);
     expect(shouldLatchCompletedDownload("local", "downloading", "done")).toBe(false);
     expect(shouldLatchCompletedDownload("stream", "downloading", "error")).toBe(false);
+  });
+});
+
+describe("embedKnownToRefuse", () => {
+  test("a video the uploader forbade outside youtube.com (embeddable 0) is known to refuse", () => {
+    expect(embedKnownToRefuse(false, 0)).toBe(true);
+  });
+
+  test("an unknown or allowed answer is not a refusal", () => {
+    expect(embedKnownToRefuse(false, null)).toBe(false);
+    expect(embedKnownToRefuse(false, undefined)).toBe(false);
+    expect(embedKnownToRefuse(false, 1)).toBe(false);
+  });
+
+  test("an embed that reported failure refuses whatever the row says", () => {
+    expect(embedKnownToRefuse(true, null)).toBe(true);
+    expect(embedKnownToRefuse(true, 1)).toBe(true);
+  });
+
+  // The decision as the page makes it: it routes the player.
+  test("sends a known refusal to the stream before the iframe is mounted, and an unknown one to the embed", () => {
+    const streaming = { ...base, streamingEnabled: true };
+    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, 0) })).toBe("stream");
+    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, null) })).toBe("youtube");
+    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, 1) })).toBe("youtube");
+  });
+});
+
+describe("youtubeEmbedMounted", () => {
+  const mounted = { shellReady: true, audioActive: false, restrictedPlayer: false, videoUnavailable: false, playerKind: "youtube" as const, playerTargetId: "abc" };
+
+  test("is mounted while the embed is what is shown", () => {
+    expect(youtubeEmbedMounted(mounted)).toBe(true);
+  });
+
+  // The bug this exists to prevent: the iframe plays on behind the "could not
+  // be loaded" notice once the page has given up on the video.
+  test("is not once the page has given up on the video", () => {
+    expect(youtubeEmbedMounted({ ...mounted, videoUnavailable: true })).toBe(false);
+  });
+
+  test("is not behind a members-only or private notice, in audio mode, or before the shell", () => {
+    expect(youtubeEmbedMounted({ ...mounted, restrictedPlayer: true })).toBe(false);
+    expect(youtubeEmbedMounted({ ...mounted, audioActive: true })).toBe(false);
+    expect(youtubeEmbedMounted({ ...mounted, shellReady: false })).toBe(false);
+  });
+
+  test("is not for the players the page renders itself, unless no target is known yet", () => {
+    for (const playerKind of ["local", "stream", "loading", "choice", "waiting", "blocked"] as const) {
+      expect(youtubeEmbedMounted({ ...mounted, playerKind })).toBe(false);
+      expect(youtubeEmbedMounted({ ...mounted, playerKind, playerTargetId: null })).toBe(true);
+    }
   });
 });

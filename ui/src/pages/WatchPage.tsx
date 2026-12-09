@@ -330,6 +330,8 @@ export default function WatchPage() {
                     progressiveSrc={video.live_status === "live"
                       ? undefined
                       : playerKind === "local" ? api.streamUrl(video.video_id) : api.audioUrl(video.video_id)}
+                    // A kept file has no remote source to re-resolve when it stalls.
+                    retryRemoteSource={video.live_status === "live" || playerKind !== "local"}
                     live={video.live_status === "live"} videoId={video.video_id}
                     title={video.title} channelTitle={video.channel_title}
                     artworkUrl={videoThumbnail(video.thumbnail)}
@@ -355,8 +357,6 @@ export default function WatchPage() {
                   key={`${video.video_id}-player-${sharedStartSeconds}`}
                   ref={playerRef}
                   fullscreenRef={playerWrapRef}
-                  live
-                  liveLabel={t("watchStreamingBadge")}
                   durationSeconds={colonDurationToSeconds(video.duration)}
                   onError={exitStreaming} onExitStreaming={watchTogetherTransportLocked ? undefined : exitStreaming}
                   exitStreamingLabel={t("watchExitStreaming")}
@@ -396,10 +396,8 @@ export default function WatchPage() {
                   key={`${video.video_id}-player-${sharedStartSeconds}`}
                   ref={playerRef}
                   fullscreenRef={playerWrapRef}
-                  hls={video.local_source !== 1 && playerKind === "direct" && !directProgressive}
-                  durationSeconds={parseVideoDurationSeconds(video.duration) ?? undefined}
-                  src={video.local_source === 1 ? `/api/local-videos/${encodeURIComponent(video.video_id)}/media` : playerKind === "direct" ? (directProgressive ? api.directStreamUrl(video.video_id) : api.directHlsUrl(video.video_id)) : api.streamUrl(video.video_id)}
-                  compatibilitySrc={playerKind === "local" && video.local_source !== 1 ? `${api.streamUrl(video.video_id)}?compat=1` : undefined}
+                  src={video.local_source === 1 ? `/api/local-videos/${encodeURIComponent(video.video_id)}/media` : api.streamUrl(video.video_id)}
+                  compatibilitySrc={video.local_source !== 1 ? `${api.streamUrl(video.video_id)}?compat=1` : undefined}
                   poster={videoThumbnail(video.thumbnail)}
                   autoplay={shouldAutoplayOnLoad}
                   transportLocked={watchTogetherTransportLocked}
@@ -430,19 +428,31 @@ export default function WatchPage() {
                     bg: Number(settings?.player_sub_bg ?? 75),
                   }}
                   onSubtitleSizeChange={changeSubtitleSize}
-                  onError={video.local_source === 1 ? undefined : playerKind === "direct" ? exitDirectStream : undefined}
-                  onDownload={video.local_source !== 1 && playerKind === "direct" && downloadsEnabled && downloadStatus !== "queued" && downloadStatus !== "downloading" ? requestDownload : undefined}
-                  downloadLabel={t("downloadLocally")}
                 />
-              ) : playerKind === "youtube" ? null : playerKind === "loading" ? (
-                <div className="wp-panel" style={video ? { backgroundImage: `url(${videoThumbnail(video.thumbnail)})` } : undefined}>
+              ) : videoUnavailable ? (
+                <div className="wp-panel" style={{ backgroundImage: `url(${panelBackdrop(video?.thumbnail, id)})` }}>
                   <div className="wp-panel-scrim" />
-                  <div className="wp-panel-content" aria-busy="true">
-                    <LoaderCircle className="spin" size={30} />
+                  <div className="wp-panel-content">
+                    <h3>{t("watchUnavailableTitle")}</h3>
+                    <p className="wp-panel-sub">{t("watchUnavailableDescription")}</p>
+                    <div className="wp-choice-buttons">
+                      <Button variant="primary" onClick={retryVideoLoad}>
+                        <RefreshCw size={15} /> {t("watchUnavailableRetry")}
+                      </Button>
+                      <ButtonAnchor
+                        href={markYouTubeUrl(`https://www.youtube.com/watch?v=${id}`)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <MonitorPlay size={15} /> {t("membersOnlyWatchAction")}
+                      </ButtonAnchor>
+                    </div>
                   </div>
                 </div>
-              ) : video && (
-                <div className="wp-panel" style={{ backgroundImage: `url(${videoThumbnail(video.thumbnail)})` }}>
+              ) : playerKind === "youtube" ? (
+                <div ref={ytWrapRef} className="watch-player-yt" tabIndex={-1} aria-label={video?.title} />
+              ) : (video || playerKind === "loading") && (
+                <div className="wp-panel" style={{ backgroundImage: `url(${panelBackdrop(video?.thumbnail, id)})` }}>
                   <div className="wp-panel-scrim" />
                   {playerKind === "blocked" && (
                     <div className="wp-panel-content">
@@ -1034,8 +1044,37 @@ export default function WatchPage() {
           />
         )}
         {showRelated && <>
-        <h2 className="related-title">{t("moreLikeThis")}</h2>
-        {related.filter((v) => v.is_short !== 1 && v.watched !== 1).map((v) => (
+        <div className="related-heading">
+          <h2 className="related-title">
+            {t("moreLikeThis")}
+            <span className="related-origin">{relatedFromYoutube ? t("relatedFromYoutube") : t("relatedFromLibrary")}</span>
+          </h2>
+          <button
+            type="button"
+            className="related-refresh"
+            onClick={refreshSuggestions}
+            disabled={refreshingSuggestions}
+            aria-label={t("refreshSuggestions")}
+            title={t("refreshSuggestions")}
+          >
+            <RefreshCw size={15} className={refreshingSuggestions ? "related-refresh--spinning" : undefined} />
+          </button>
+        </div>
+        {/*
+          * Watched is not a reason to hide a suggestion.
+          *
+          * The library's own list already excludes them, in SQL, four times
+          * over — dropping them again here only ever removed YouTube's, and it
+          * removed exactly the best of them: somebody who follows a channel
+          * has seen its videos, so the suggestions closest to what is playing
+          * are the ones most likely to be marked watched. On a Jamy video the
+          * panel opened on two more from Jamy and the page showed neither,
+          * leaving the tail that had nothing to do with anything.
+          *
+          * YouTube shows them too, dimmed, with the progress bar — which the
+          * card below already draws.
+          */}
+        {related.filter((v) => !isShort(v)).map((v) => (
           <div key={v.video_id} className="related-item">
             <div className="related-thumb-shell">
               <Link className="related-thumb-link" to={`/watch/${v.video_id}`} aria-label={v.title} title={v.title}>

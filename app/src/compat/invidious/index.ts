@@ -2,6 +2,7 @@ import { Hono, type Context, type Next } from "hono";
 import { log } from "../../logger";
 import { registerAccountRoutes } from "./accountRoutes";
 import { registerBrowseRoutes } from "./browseRoutes";
+import { registerDailymotionMediaRoutes } from "./dailymotion";
 import { registerMediaRoutes } from "./mediaRoutes";
 import { invidiousCompatEnabled } from "./policy";
 
@@ -29,6 +30,7 @@ export function registerInvidiousCompat(app: Hono): void {
   registerBrowseRoutes(compat);
   registerAccountRoutes(compat);
   registerMediaRoutes(compat);
+  registerDailymotionMediaRoutes(compat);
   // An unimplemented endpoint is a plain 404, not a fall-through to the application's session-guarded API.
   compat.all("/api/v1/*", (c) => c.json({ error: "not found" }, 404));
 

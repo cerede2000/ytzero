@@ -502,6 +502,17 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               </SettingRow>
             </>
           )}
+          <SettingRow label={t("defaultPlayer")} description={t("defaultPlayerHint")}>
+            <SelectMenu
+              label={t("defaultPlayer")}
+              value={playerDefaultSource}
+              options={[{ value: "youtube", label: t("defaultPlayerYouTube") }, { value: "stream", label: t("defaultPlayerStream") }]}
+              onChange={(next) => {
+                setPlayerDefaultSource(next);
+                savePlayer({ player_default_source: next });
+              }}
+            />
+          </SettingRow>
           <SettingRow label={t("watchAutoplayOnLoad")} description={t("watchAutoplayOnLoadHint")}>
             <Switch checked={watchAutoplayOnLoad} onCheckedChange={(checked) => {
               setWatchAutoplayOnLoad(checked);
@@ -590,7 +601,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               label={t("playerLanguage")}
               value={playerHl}
               options={[
-                { value: "profile", label: t("videoTitleLanguageProfile", { language: languageName(language) }) },
+                { value: PROFILE_PLAYER_LANGUAGE, label: t("videoTitleLanguageProfile", { language: languageName(language) }) },
                 ...LANGUAGES.map((code) => ({ value: code, label: languageName(code) })),
                 { value: "uk", label: "українська" },
               ]}

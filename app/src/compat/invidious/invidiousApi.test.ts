@@ -15,6 +15,7 @@ if (process.env[ISOLATION_FLAG] !== "1") {
   process.env.AVATAR_DIR = resolve(root, "avatars");
   process.env.DOWNLOADS_DIR = resolve(root, "downloads");
   process.env.LOG_PATH = resolve(root, "logs", "ytzero.log");
+  process.env.YTZERO_INVIDIOUS_CACHE_DIR = resolve(root, "invidious-cache");
   delete process.env.YTZERO_INVIDIOUS_COMPAT;
   delete process.env.YTZERO_AUTH_DISABLE;
   delete process.env.YTZERO_AUTH_METHOD;
@@ -30,6 +31,8 @@ if (process.env[ISOLATION_FLAG] !== "1") {
   // The progressive source is YouTube itself; its bounded range answers are simulated over a known 10-byte file.
   const upstream = new TextEncoder().encode("ABCDEFGHIJ");
   const upstreamCalls: string[] = [];
+  // YouTube answering 403 to the address the relay resolved, which is what the disk cache is for.
+  let relayRefused = false;
   const realDownloader = await import("../../downloader");
   // What the conversion for Apple players answers for a kept file; a test swaps it to model a file that is not H.264/AAC.
   let keptCopy = async (path: string): Promise<{ path: string; transcoded: boolean } | null> => ({ path, transcoded: false });
@@ -38,6 +41,7 @@ if (process.env[ISOLATION_FLAG] !== "1") {
     ensureMobilePlayback: (path: string) => keptCopy(path),
     getDirectVideoResponse: async (_user: number, _video: string, range: string | null) => {
       upstreamCalls.push(String(range));
+      if (relayRefused) return null;
       const match = /bytes=(\d+)-(\d*)/.exec(range ?? "bytes=0-")!;
       const start = Number(match[1]);
       if (start >= upstream.length) return new Response(null, { status: 416 });
@@ -54,6 +58,12 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       results: [{ videoId: "searchVid01", title: "Found", thumbnail: "", duration: "3:21", channelId: "UCsearch", channelTitle: "Searched", channelAvatar: null, viewCount: 42, published: { value: 2, unit: "year" } }],
       channels: [{ channelId: "UCsearch", title: "Searched", thumbnail: "", handle: "@s", subscriberCount: "10K", videoCount: "5" }],
     }),
+  }));
+
+  // Dailymotion is searched beside YouTube; nothing here may reach the network.
+  let dailymotionResults: Record<string, unknown>[] = [];
+  mock.module("../../searchProviders", () => ({
+    searchAcrossProviders: async () => ({ found: { dailymotion: { results: dailymotionResults, channels: [], more: false } }, failed: [] }),
   }));
 
   const { Hono } = await import("hono");
@@ -303,6 +313,15 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       expect(await (await request("/api/v1/search?q=")).json()).toEqual([]);
     });
 
+    test("a Dailymotion hit is listed beside the YouTube one under a prefixed id", async () => {
+      dailymotionResults = [{ videoId: "x8abcde", title: "Une vidéo", thumbnail: "https://s1.dmcdn.net/v/a.jpg", duration: "12:34", channelId: null, channelTitle: "Une chaîne", channelAvatar: null, viewCount: 9, published: null, publishedAt: "2026-03-04T10:00:00Z" }];
+      try {
+        const results = await (await request("/api/v1/search?q=found&type=video")).json() as { videoId: string; author: string; lengthSeconds: number }[];
+        expect(results.map((item) => item.videoId)).toEqual(["searchVid01", "dm-x8abcde"]);
+        expect(results[1]).toMatchObject({ author: "Une chaîne · Dailymotion", lengthSeconds: 754, authorId: "" });
+      } finally { dailymotionResults = []; }
+    });
+
     test("channel documents and tabs come from the library", async () => {
       const channel = await (await request("/api/v1/channels/UCfollowed00000000000000")).json() as Record<string, any>;
       expect(channel).toMatchObject({ type: "channel", authorId: "UCfollowed00000000000000", author: "Followed", subCount: 1500 });
@@ -316,7 +335,10 @@ if (process.env[ISOLATION_FLAG] !== "1") {
     test("a video document names signed, profile-bound links and escapes markup", async () => {
       const detail = await (await request("/api/v1/videos/followedV01")).json() as Record<string, any>;
       expect(detail).toMatchObject({ videoId: "followedV01", lengthSeconds: 245, descriptionHtml: "desc &lt;i&gt;x&lt;/i&gt;", adaptiveFormats: [] });
-      expect(detail.formatStreams).toHaveLength(1);
+      // The relay's own entry, then the higher quality only the disk cache can serve (its link names the height).
+      expect(detail.formatStreams).toHaveLength(2);
+      expect(new URL(detail.formatStreams[1].url).searchParams.get("height")).toBe("720");
+      expect(detail.formatStreams[1].qualityLabel).toBe("720p");
       const stream = new URL(detail.formatStreams[0].url);
       expect(stream.pathname).toBe("/api/v1/media/followedV01");
       expect(stream.searchParams.get("u")).toBe(String(ownerId));
@@ -383,6 +405,36 @@ if (process.env[ISOLATION_FLAG] !== "1") {
         expect(await detail()).toMatchObject({ type: 'video/mp4; codecs="avc1.42001E, mp4a.40.2"', qualityLabel: "360p" });
       } finally {
         keptCopy = async (path) => ({ path, transcoded: false });
+      }
+    });
+
+    test("a refused relay falls back to the disk cache, and a named quality is served by the cache alone", async () => {
+      const cacheDir = process.env.YTZERO_INVIDIOUS_CACHE_DIR!;
+      mkdirSync(cacheDir, { recursive: true });
+      writeFileSync(resolve(cacheDir, "followedV01.muxed360.h360.mp4"), "CACHED-360");
+      writeFileSync(resolve(cacheDir, "followedV01.muxed720.h720.mp4"), "CACHED-720");
+      const relayLink = pathOf(await signedMediaUrl(origin, ownerId, "followedV01"));
+      const namedLink = pathOf(await signedMediaUrl(origin, ownerId, "followedV01", Date.now(), 720));
+      try {
+        // The relay is tried first and wins while it works.
+        upstreamCalls.length = 0;
+        expect(await (await request(relayLink, { headers: { Range: "bytes=2-" } })).text()).toBe("CDEF");
+        // Refused, the cached file answers, ranges included.
+        relayRefused = true;
+        upstreamCalls.length = 0;
+        const fallback = await request(relayLink, { headers: { Range: "bytes=0-5" } });
+        expect(fallback.status).toBe(206);
+        expect(await fallback.text()).toBe("CACHED");
+        expect(upstreamCalls).toEqual(["bytes=0-5"]);
+        // A link naming a height never asks the relay, which carries one stream only.
+        upstreamCalls.length = 0;
+        expect(await (await request(namedLink)).text()).toBe("CACHED-720");
+        expect(upstreamCalls).toEqual([]);
+        // Its signature binds the height: the same link edited to another quality is refused.
+        const edited = namedLink.replace("height=720", "height=360");
+        expect((await request(edited)).status).toBe(403);
+      } finally {
+        relayRefused = false;
       }
     });
 
