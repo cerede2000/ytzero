@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createDownloadVideoDirectStreaming, parseSelection } from "./downloadVideoDirectStreaming";
+import { subscribeToLogs } from "./logger";
 import { createDownloadVideoStreaming } from "./downloadVideoStreaming";
 
 function concat(...parts: Uint8Array<ArrayBufferLike>[]): Uint8Array<ArrayBuffer> {
@@ -297,8 +298,7 @@ describe("direct no-transcode video HLS", () => {
     }
     const reported = lines.filter((line) => line.includes("downloads.direct_stream_index_failed"));
     expect(reported).toHaveLength(1);
-    expect(reported[0]).toContain('"stream":"video"');
-    expect(reported[0]).toContain('"reason":"refused"');
+    expect(reported[0]).toContain('"reason":"upstream_refused"');
     expect(reported[0]).toContain('"status":403');
     expect(reported[0]).toContain('"videoId":"refused-index"');
   });

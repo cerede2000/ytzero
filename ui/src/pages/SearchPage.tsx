@@ -8,7 +8,7 @@ import { useDocumentTitle } from "../useDocumentTitle";
 import { img } from "../img";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { DelayedSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, VideoGridSkeleton } from "../components/LoadingState";
 import { EmptyState, RevealList } from "../components/ui";
 import { videoFromSearchResult } from "../searchResultVideo";
 import { mergeByRank, providerPath, type ExternalSearch, type SearchProviderDescription } from "../searchProviderTypes";
@@ -408,8 +408,10 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
               />
             </>
           )}
-          <div className="search-results-header">{t("youtubeResults")}</div>
-          {ytLoading ? <SearchVideoResultsSkeleton count={4} /> : ytResults.length === 0 ? null : (
+          <div className="search-results-header">
+            {active.length === 1 ? active[0].label : t("searchExternalResults")}
+          </div>
+          {ytLoading ? <SearchVideoResultsSkeleton count={4} /> : ytVideos.length === 0 ? null : (
             <div className="search-local-video-list">
               {ytVideos.map(({ provider, video, inLibrary }) => (
                 <VideoCard

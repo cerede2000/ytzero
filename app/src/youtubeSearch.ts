@@ -1,6 +1,10 @@
 import { decodeHtmlEntities } from "./htmlEntities";
+import { log } from "./logger";
+import { readYouTubeResponse } from "./youtubeRateLimit";
+import { sapisidFrom, sapisidHash } from "./youtubeInnerTube";
+import { languageHeaders } from "./youtubeLanguageCookie";
 import { youtubeFetch } from "./youtubeFetch";
-import { parseAbbreviatedCount } from "./youtubeLocaleText";
+import { parseAbbreviatedCount as parseLocaleCount } from "./youtubeLocaleText";
 import type { ChannelSearchResult, PublishedAgo, SearchResult } from "./youtube";
 import { readCount } from "./countText";
 import { parseCompactCount, type PanelLanguage } from "./relatedVideoText";
@@ -21,7 +25,17 @@ interface YoutubeSearchDependencies {
   parsePublishedTimeText: (text: string | undefined) => PublishedAgo | null;
 }
 
-export { parseAbbreviatedCount };
+/**
+ * Parse a view or subscriber count returned by YouTube.
+ *
+ * The reading itself is in `countText`, which knows every magnitude the four
+ * languages write and every way they group thousands. This name stays because
+ * it is what the rest of the file and its tests call.
+ */
+export function parseAbbreviatedCount(text: string): number | null {
+  // The grammars above first; the locale table fills in what they do not read.
+  return readCount(text) ?? parseLocaleCount(text);
+}
 
 /**
  * Who a walk belongs to.
@@ -194,8 +208,9 @@ function collectSearchChannels(data: any): ChannelSearchResult[] {
 
 async function fetchSearchData(query: string, filter = "", language: PanelLanguage = "en"): Promise<any | null> {
   const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${filter}`;
-  const res = await youtubeFetch(url, { headers: requestHeaders(userId) });
-  return extractInitialData(await readYouTubeResponseWithCookies(res, "YouTube search failed", userId, url));
+  const res = await youtubeFetch(url, { headers: fetchHeaders(language) });
+  if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
+  return extractInitialData(await res.text());
 }
 
 // YouTube's "Channel" search filter (sp=EgIQAg%3D%3D). The default results page

@@ -73,8 +73,9 @@ const DELETED_WORDINGS = [
 ];
 
 export function isDeletedVideoError(error: unknown): boolean {
-  return error instanceof DeletedVideoError
-    || (error instanceof Error && mentionsDeletedVideo(error.message));
+  if (error instanceof DeletedVideoError) return true;
+  return error instanceof Error
+    && (mentionsDeletedVideo(error.message) || DELETED_WORDINGS.some((wording) => wording.test(error.message)));
 }
 
 /** Choose the most authoritative source's verdict: watch page, client, embed. */
@@ -111,7 +112,7 @@ export interface VideoOEmbed {
 export async function fetchVideoOEmbed(
   videoId: string,
   fetchImpl: (input: string, init?: RequestInit) => Promise<Response> = youtubeFetch,
-): Promise<VideoOEmbedAvailability> {
+): Promise<VideoOEmbed> {
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   const response = await fetchImpl(
     `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
@@ -130,7 +131,7 @@ export async function fetchVideoOEmbed(
 
 export async function fetchVideoOEmbedAvailability(
   videoId: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: (input: string, init?: RequestInit) => Promise<Response> = youtubeFetch,
 ): Promise<VideoOEmbedAvailability> {
   return (await fetchVideoOEmbed(videoId, fetchImpl)).availability;
 }

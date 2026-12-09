@@ -7,6 +7,7 @@ export const CANONICAL_SCHEMA_FILES = [
   "app/src/schema.sql",
   "app/src/channelPostsSchema.sql",
   "app/src/tubeArchivistSchema.sql",
+  "app/src/dailymotionSchema.sql",
   "app/src/localChannelsSchema.sql",
   "app/src/invidiousSchema.sql",
 ] as const;

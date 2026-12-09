@@ -7,9 +7,16 @@ export const RSS_VIDEO_UPSERT_SQL = `
   INSERT INTO videos (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, views, likes)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(video_id) DO UPDATE SET
+    -- The feed hands back what the uploader wrote, never a translation. So it
+    -- speaks for the title only when the uploader has actually changed it: for
+    -- a video this instance is listing under a translated title, the feed
+    -- saying the same thing it said last week is not news, and writing it back
+    -- is how a French title became Japanese again ten minutes later.
+    -- title_original is the older name of uploader_title: rows stored under
+    -- it are still compared against.
     title = CASE
-      WHEN videos.uploader_title IS NOT NULL AND videos.title != videos.uploader_title
-        AND videos.uploader_title = excluded.uploader_title THEN videos.title
+      WHEN COALESCE(videos.uploader_title, videos.title_original) IS NOT NULL AND videos.title != COALESCE(videos.uploader_title, videos.title_original)
+        AND COALESCE(videos.uploader_title, videos.title_original) = excluded.uploader_title THEN videos.title
       ELSE excluded.title END,
     uploader_title = excluded.uploader_title,
     description = excluded.description,
@@ -32,14 +39,15 @@ export const RSS_VIDEO_UPSERT_SQL = `
  */
 export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
   INSERT INTO videos
-    (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, live_status, status, views, duration, external, embeddable)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'inbox', ?, ?, 1, ?)
+    (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, live_status, status, views, duration, external, embeddable, is_short)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'inbox', ?, ?, 1, ?, ?)
   ON CONFLICT(video_id) DO UPDATE SET
     channel_id = excluded.channel_id,
+    -- The watch page is the one source that sees both, so it settles both.
     title = CASE
       WHEN TRIM(excluded.title) = '' THEN videos.title
       WHEN excluded.title != excluded.uploader_title THEN excluded.title
-      WHEN videos.uploader_title = excluded.uploader_title AND videos.title != videos.uploader_title THEN videos.title
+      WHEN COALESCE(videos.uploader_title, videos.title_original) = excluded.uploader_title AND videos.title != COALESCE(videos.uploader_title, videos.title_original) THEN videos.title
       ELSE excluded.title END,
     uploader_title = COALESCE(NULLIF(excluded.uploader_title, ''), videos.uploader_title),
     description = CASE WHEN TRIM(excluded.description) != '' THEN excluded.description ELSE videos.description END,
@@ -58,8 +66,6 @@ export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
     embeddable = COALESCE(excluded.embeddable, videos.embeddable),
     is_private = 0,
     is_unavailable = 0,
-    -- An answer that did not carry it leaves what was known standing.
-    embeddable = COALESCE(excluded.embeddable, videos.embeddable),
     availability_checked_at = datetime('now')
 `;
 
@@ -72,14 +78,14 @@ export const DIRECT_VIDEO_INFO_UPSERT_SQL = `
  * come later can tell a rename from a translation without asking anybody.
  */
 export const CHANNEL_SYNC_VIDEO_UPSERT_SQL = `
-    INSERT INTO videos (video_id, channel_id, title, title_original, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
+    INSERT INTO videos (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(video_id) DO UPDATE SET
       -- The channel page is read in the library's language and answers in it,
       -- so its title is the one to show. The feed's is the uploader's own, and
       -- goes where the passes that never translate can compare against it.
       title = excluded.title,
-      title_original = COALESCE(excluded.title_original, videos.title_original),
+      uploader_title = COALESCE(excluded.uploader_title, videos.uploader_title),
       thumbnail = CASE WHEN TRIM(excluded.thumbnail) != '' THEN excluded.thumbnail ELSE videos.thumbnail END,
       published_at = CASE
         WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at

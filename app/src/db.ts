@@ -233,12 +233,17 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Keeping the legacy 0/1 values makes existing databases and backups retain
   // their exact behaviour without a data migration.
   show_shorts: "0",
+<<<<<<< HEAD
   // Which audio plays, streams and is downloaded when a video has dubbed tracks:
   // the dub in the profile language, or the video's original audio.
   audio_track: "dubbed",
   // Which title the profile sees: the one localised into the profile language,
   // or the creator's original upload title.
   video_title: "translated",
+=======
+  // The player follows the profile language too: on a dubbed video the embed's
+  // `hl` picks the audio track and the captions, not only the controls.
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   player_hl: "profile",
   player_cc: "0",
   player_cc_lang: "profile",

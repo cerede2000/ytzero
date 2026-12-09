@@ -418,6 +418,7 @@ async function storeChannelFeed(channelId: string, feed: ChannelFeed): Promise<{
       log.info("video.added", { source: "rss", channelId, videoId: v.videoId, title: v.title, publishedAt: v.publishedAt });
     }
   }
+<<<<<<< HEAD
   const markRssShort = database.prepare("UPDATE videos SET is_short = 1, short_check_next_attempt_at = NULL WHERE video_id = ? AND COALESCE(is_short, 0) = 0");
   for (const v of feed.videos) {
     if (v.isShort && (await markRssShort.run(v.videoId)).changes > 0) log.info("video.short_checked", { videoId: v.videoId, isShort: true, source: "rss" });
@@ -456,6 +457,43 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
     );
     if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
   });
+=======
+  /*
+   * A video that has just arrived is listed under the title its uploader
+   * wrote, because that is all the feed carries. The channel page is read in
+   * the language this library is kept in and knows the title a reader here
+   * should see — so when something new came in, it is worth the one request
+   * that fetches it, and the titles of everything else the page lists come
+   * back with it.
+   *
+   * Only when something arrived: a channel that added nothing has nothing to
+   * relabel, and asking anyway would be a request every quarter of an hour per
+   * followed channel, for ever.
+   */
+  if (added > 0) {
+    try {
+      const listed = await fetchChannelVideos(channelId, userId);
+      const rows = await database.prepare(
+        `SELECT video_id, title FROM videos WHERE channel_id = ? AND video_id IN (${feed.videos.map(() => "?").join(",") || "NULL"})`
+      ).all(channelId, ...feed.videos.map((video) => video.videoId)) as { video_id: string; title: string }[];
+      const relabel = database.prepare("UPDATE videos SET title = ? WHERE video_id = ?");
+      const updates = localisedTitleUpdates(listed, rows);
+      for (const update of updates) await relabel.run(update.title, update.videoId);
+      if (updates.length) log.info("channel.titles_localised", { channelId, relabelled: updates.length });
+    } catch (error) {
+      if (isYouTubeRateLimitError(error)) throw error;
+      // The full sync reads the same page and will do it then: a title in the
+      // wrong language is worth one attempt, not a failed refresh.
+      log.warn("channel.title_localisation_failed", { channelId, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const availability = await syncChannelVideoAvailability(
+    channelId,
+    new Set(feed.videos.map((video) => video.videoId)),
+  );
+  if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
 
   const missingDuration = await database.prepare(
     `SELECT 1 FROM videos
@@ -882,31 +920,7 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
   const scrapedVideos = [...new Map([...scraped, ...streams].map((v) => [v.videoId, v])).values()];
 
   const feedMap = new Map(feed.videos.map((v) => [v.videoId, v]));
-  const insertOrUpdate = database.prepare(`
-    INSERT INTO videos (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(video_id) DO UPDATE SET
-      title = excluded.title,
-      uploader_title = COALESCE(excluded.uploader_title, videos.uploader_title),
-      thumbnail = CASE WHEN TRIM(excluded.thumbnail) != '' THEN excluded.thumbnail ELSE videos.thumbnail END,
-      published_at = CASE
-        WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at
-        WHEN excluded.published_at_approximate = 0 THEN excluded.published_at
-        ELSE COALESCE(videos.published_at, excluded.published_at)
-      END,
-      published_at_approximate = CASE
-        WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at_approximate
-        WHEN excluded.published_at_approximate = 0 THEN 0
-        WHEN videos.published_at IS NULL OR videos.published_at = '' THEN 1
-        ELSE videos.published_at_approximate
-      END,
-      members_only = excluded.members_only,
-      views = COALESCE(excluded.views, videos.views),
-      duration = COALESCE(excluded.duration, videos.duration),
-      is_private = 0,
-      is_unavailable = 0,
-      availability_checked_at = datetime('now')
-  `);
+  const insertOrUpdate = database.prepare(CHANNEL_SYNC_VIDEO_UPSERT_SQL);
   const markArchivedStream = database.prepare(
     "UPDATE videos SET live_status = 'was_live' WHERE video_id = ? AND live_status = 'none'"
   );
@@ -925,7 +939,14 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
     const publishedAt = exactPublishedAt ?? v.publishedAt;
     await insertOrUpdate.run(
       v.videoId, channelId,
-      v.title,
+      /*
+       * The scraped title before the feed's, which is the whole point of
+       * asking YouTube in a language: the channel page hands back "Culture et
+       * transformation de champignons shiitakés séchés à Miyazaki !" where the
+       * feed hands back the uploader's Japanese, and the reader here reads
+       * French. The feed's is kept beside it, not thrown away.
+       */
+      v.title || rss?.title || "",
       rss?.title ?? null,
       rss?.description ?? "",
       rss?.thumbnail ?? v.thumbnail,

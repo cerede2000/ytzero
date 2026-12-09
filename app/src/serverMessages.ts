@@ -5,6 +5,7 @@ export type BaseLocalizedText = Record<"en" | "pl" | "de", string>;
 
 export const SERVER_MESSAGES = {
   "fr": {
+<<<<<<< HEAD
     "Seek previews": "Aperçus de navigation",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prépare de petites images affichées au-dessus de la barre de lecture des vidéos téléchargées. Désactivé par défaut sur les serveurs avec peu de cœurs ; désactivez-le sur tout appareil lent pour économiser le processeur.",
     "Seek preview interval": "Intervalle des aperçus",
@@ -13,6 +14,14 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15 secondes",
     "30 seconds": "30 secondes",
     "60 seconds": "60 secondes",
+=======
+    "Related videos": "Vidéos suggérées",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "Affiche les suggestions que YouTube place à côté d'une vidéo, lues sur la page que son import a déjà téléchargée.",
+    "reads the videos and channels already in your library": "lit les vidéos et les chaînes déjà présentes dans votre bibliothèque",
+    "Search suggestions": "Suggestions de recherche",
+    "Completes what you type in the search box using YouTube's suggestion service.": "Complète ce que vous saisissez dans le champ de recherche à l'aide du service de suggestions de YouTube.",
+    "sends what you type to YouTube to fetch completions": "envoie ce que vous saisissez à YouTube pour obtenir des complétions",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "Langue des suggestions",
     "Live chat": "Chat en direct",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lit le chat public d’un direct via YT Zero et l’affiche à côté du lecteur.",
@@ -23,7 +32,6 @@ export const SERVER_MESSAGES = {
     "Maximum completions shown while typing (3–10).": "Nombre maximal de suggestions affichées pendant la saisie (3–10).",
     "YouTube search suggestions": "Suggestions de recherche YouTube",
     "Completes search queries through YouTube when enabled.": "Complète les recherches via YouTube lorsque cette option est activée.",
-    "sends what you type to YouTube to fetch completions": "envoie votre saisie à YouTube pour obtenir des suggestions",
     "0": "0",
     "1": "1",
     "1080p": "1080p",
@@ -260,6 +268,7 @@ export const SERVER_MESSAGES = {
     "한국어": "한국어",
   },
   "es": {
+<<<<<<< HEAD
     "Seek previews": "Vistas previas al desplazarse",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prepara pequeñas imágenes que aparecen sobre la barra de reproducción de los vídeos descargados. Desactivado de forma predeterminada en servidores con pocos núcleos; desactívalo en cualquier dispositivo lento para ahorrar procesador.",
     "Seek preview interval": "Intervalo de las vistas previas",
@@ -268,6 +277,13 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15 segundos",
     "30 seconds": "30 segundos",
     "60 seconds": "60 segundos",
+=======
+    "Related videos": "Vídeos relacionados",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "Muestra las sugerencias que YouTube coloca junto a un vídeo, leídas de la página que su importación ya descargó.",
+    "reads the videos and channels already in your library": "lee los vídeos y canales que ya están en tu biblioteca",
+    "Search suggestions": "Sugerencias de búsqueda",
+    "Completes what you type in the search box using YouTube's suggestion service.": "Completa lo que escribes en el cuadro de búsqueda mediante el servicio de sugerencias de YouTube.",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "Idioma de las sugerencias",
     "Live chat": "Chat en directo",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lee el chat público de un directo a través de YT Zero y lo muestra junto al reproductor.",
@@ -515,6 +531,7 @@ export const SERVER_MESSAGES = {
     "한국어": "한국어",
   },
   "pt-BR": {
+<<<<<<< HEAD
     "Seek previews": "Prévias ao avançar",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prepara pequenas imagens exibidas acima da barra de reprodução dos vídeos baixados. Desativado por padrão em servidores com poucos núcleos; desative em qualquer dispositivo lento para economizar processador.",
     "Seek preview interval": "Intervalo das prévias",
@@ -523,6 +540,14 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15 segundos",
     "30 seconds": "30 segundos",
     "60 seconds": "60 segundos",
+=======
+    "Related videos": "Vídeos relacionados",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "Mostra as sugestões que o YouTube coloca ao lado de um vídeo, lidas na página que a importação já baixou.",
+    "reads the videos and channels already in your library": "lê os vídeos e canais que já estão na sua biblioteca",
+    "Search suggestions": "Sugestões de pesquisa",
+    "Completes what you type in the search box using YouTube's suggestion service.": "Completa o que você digita na caixa de pesquisa usando o serviço de sugestões do YouTube.",
+    "sends what you type to YouTube to fetch completions": "envia o que você digita ao YouTube para obter sugestões",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "Idioma das sugestões",
     "Live chat": "Chat ao vivo",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lê o chat público de uma transmissão ao vivo através do YT Zero e o mostra ao lado do player.",
@@ -533,7 +558,6 @@ export const SERVER_MESSAGES = {
     "Maximum completions shown while typing (3–10).": "Máximo de sugestões exibidas durante a digitação (3–10).",
     "YouTube search suggestions": "Sugestões de pesquisa do YouTube",
     "Completes search queries through YouTube when enabled.": "Completa as pesquisas pelo YouTube quando ativado.",
-    "sends what you type to YouTube to fetch completions": "envia o texto digitado ao YouTube para obter sugestões",
     "0": "0",
     "1": "1",
     "1080p": "1080p",
@@ -770,6 +794,7 @@ export const SERVER_MESSAGES = {
     "한국어": "한국어",
   },
   "ru": {
+<<<<<<< HEAD
     "Seek previews": "Превью при перемотке",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Готовит маленькие картинки над полосой перемотки скачанных видео. По умолчанию выключено на серверах с небольшим числом ядер; отключите на любом медленном устройстве, чтобы сэкономить процессор.",
     "Seek preview interval": "Интервал превью",
@@ -778,6 +803,13 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15 секунд",
     "30 seconds": "30 секунд",
     "60 seconds": "60 секунд",
+=======
+    "Related videos": "Похожие видео",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "Показывает подсказки, которые YouTube выводит рядом с видео, считанные со страницы, уже загруженной при импорте.",
+    "reads the videos and channels already in your library": "читает видео и каналы, уже имеющиеся в вашей библиотеке",
+    "Search suggestions": "Поисковые подсказки",
+    "Completes what you type in the search box using YouTube's suggestion service.": "Дополняет то, что вы вводите в строке поиска, с помощью сервиса подсказок YouTube.",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "Язык подсказок",
     "Live chat": "Чат трансляции",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Читает публичный чат прямой трансляции через YT Zero и показывает его рядом с плеером.",
@@ -1025,6 +1057,7 @@ export const SERVER_MESSAGES = {
     "한국어": "한국어",
   },
   "ja": {
+<<<<<<< HEAD
     "Seek previews": "シークプレビュー",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "ダウンロードした動画のシークバーの上に表示する小さな画像を用意します。CPU コアの少ないサーバーでは既定でオフです。処理の遅い機器ではオフにすると CPU を節約できます。",
     "Seek preview interval": "プレビューの間隔",
@@ -1033,6 +1066,14 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15秒",
     "30 seconds": "30秒",
     "60 seconds": "60秒",
+=======
+    "Related videos": "関連動画",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "YouTube が動画の横に表示する関連動画を、取り込み時に取得済みのページから読み取って表示します。",
+    "reads the videos and channels already in your library": "ライブラリにすでにある動画とチャンネルを読み取ります",
+    "Search suggestions": "検索候補",
+    "Completes what you type in the search box using YouTube's suggestion service.": "検索ボックスに入力した内容を YouTube の候補サービスで補完します。",
+    "sends what you type to YouTube to fetch completions": "入力内容を YouTube に送信して候補を取得します",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "検索候補の言語",
     "Live chat": "ライブチャット",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "YT Zero を通じてライブ配信の公開チャットを読み取り、プレーヤーの横に表示します。",
@@ -1043,7 +1084,6 @@ export const SERVER_MESSAGES = {
     "Maximum completions shown while typing (3–10).": "入力中に表示する検索候補の上限（3～10件）。",
     "YouTube search suggestions": "YouTube の検索候補",
     "Completes search queries through YouTube when enabled.": "有効にすると YouTube から検索候補を取得します。",
-    "sends what you type to YouTube to fetch completions": "入力した内容を YouTube に送信して検索候補を取得します",
     "0": "0",
     "1": "1",
     "1080p": "1080p",
@@ -1280,6 +1320,7 @@ export const SERVER_MESSAGES = {
     "한국어": "한국어",
   },
   "hu": {
+<<<<<<< HEAD
     "Seek previews": "Előnézetek tekeréskor",
     "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Kis képeket készít a letöltött videók idősávja fölé. Kevés processzormagos szervereken alapból ki van kapcsolva; bármely lassú eszközön kapcsold ki, hogy kíméld a processzort.",
     "Seek preview interval": "Előnézetek gyakorisága",
@@ -1288,6 +1329,14 @@ export const SERVER_MESSAGES = {
     "15 seconds": "15 másodperc",
     "30 seconds": "30 másodperc",
     "60 seconds": "60 másodperc",
+=======
+    "Related videos": "Kapcsolódó videók",
+    "Shows the suggestions YouTube lists beside a video, read from the page its import already downloaded.": "Megjeleníti a YouTube által a videó mellett kínált ajánlásokat, az importáláskor már letöltött oldalról kiolvasva.",
+    "reads the videos and channels already in your library": "beolvassa a könyvtárában már meglévő videókat és csatornákat",
+    "Search suggestions": "Keresési javaslatok",
+    "Completes what you type in the search box using YouTube's suggestion service.": "A keresőmezőbe gépelt szöveget a YouTube javaslati szolgáltatásával egészíti ki.",
+    "sends what you type to YouTube to fetch completions": "elküldi a gépelt szöveget a YouTube-nak a kiegészítésekért",
+>>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     "Suggestion language": "Javaslatok nyelve",
     "Live chat": "Élő chat",
     "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Az YT Zero-n keresztül beolvassa az élő közvetítés nyilvános chatjét, és a lejátszó mellett jeleníti meg.",
@@ -1298,7 +1347,6 @@ export const SERVER_MESSAGES = {
     "Maximum completions shown while typing (3–10).": "Gépelés közben megjelenő javaslatok felső határa (3–10).",
     "YouTube search suggestions": "YouTube keresési javaslatok",
     "Completes search queries through YouTube when enabled.": "Bekapcsolva a YouTube-on keresztül egészíti ki a keresést.",
-    "sends what you type to YouTube to fetch completions": "elküldi a beírt szöveget a YouTube-nak javaslatokért",
     "0": "0",
     "1": "1",
     "1080p": "1080p",

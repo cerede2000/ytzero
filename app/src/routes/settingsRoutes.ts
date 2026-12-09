@@ -9,6 +9,7 @@ import { accessControlSnapshot, effectivePermissions, groupMemberCount, updateGr
 import { computeShowFrom, SCHEDULE_BUCKETS } from "../scheduleTime";
 import { configuredTimeZone, isValidTimeZone, timeZoneIsEnvironmentLocked } from "../timeZone";
 import { normalizeKeyboardShortcutSetting } from "../keyboardShortcutSettings";
+import { warmPotProvider } from "../ytdlpPotProvider";
 import { isLanguage, normalizePlayerLanguageSetting } from "../../../shared/uiLanguages";
 import { removeRoleFromExternalMappings } from "../externalRoleMappings";
 import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";

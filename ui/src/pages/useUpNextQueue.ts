@@ -57,25 +57,26 @@ export function useUpNextQueue({ currentVideoId, direction, navigate, queue }: {
   // Running on through a list starts each entry where it begins; a feed hands
   // you a video you may well have left part-way through, and that position is
   // still yours.
+  // A transition the viewer did not ask for by clicking, which the watch page treats differently.
   const queueState = useCallback(
-    () => queue ? { state: { playbackQueue: queue, fromStart: isContinuousPlaylistQueue(queue) } } : undefined,
+    () => ({ state: { ...(queue ? { playbackQueue: queue, fromStart: isContinuousPlaylistQueue(queue) } : {}), watchAutoplayTransition: true } }),
     [queue],
   );
 
   const playPrefetched = useCallback(() => {
     if (!prefetched) return;
-    navigate(`/watch/${prefetched.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
-  }, [navigate, prefetched, queue]);
+    navigate(`/watch/${prefetched.video_id}`, queueState());
+  }, [navigate, prefetched, queueState]);
 
   const playPrevious = useCallback(() => {
     if (!previous) return;
-    navigate(`/watch/${previous.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
-  }, [navigate, previous, queue]);
+    navigate(`/watch/${previous.video_id}`, queueState());
+  }, [navigate, previous, queueState]);
 
   const play = useCallback(() => {
     if (!video) return;
-    navigate(`/watch/${video.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
-  }, [navigate, queue, video]);
+    navigate(`/watch/${video.video_id}`, queueState());
+  }, [navigate, queueState, video]);
 
   const skip = useCallback(async () => {
     if (!video || !queue || loadingNext) return;

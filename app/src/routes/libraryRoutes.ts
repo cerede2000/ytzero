@@ -2,12 +2,15 @@ import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { log } from "../logger";
 import { getUserSetting } from "../db";
+import { panelLanguage, type PanelLanguage } from "../relatedVideoText";
+import { languageAsked } from "../searchLanguage";
 import { childLocalOnly, isChildUser } from "../childTime";
 import { profileDownloadsEnabled } from "../downloadConfig";
 import { cancelAutoDownloadIfUnwanted } from "../downloader";
 import { refreshDiscoveryInBackground, searchQuerySuggestions } from "../plugins";
 import { searchYouTube } from "../youtube";
-import { searchQuerySuggestions } from "../searchSuggestions";
+import { requestedProviders, SEARCH_PROVIDERS } from "../searchProviderCatalog";
+import { searchAcrossProviders } from "../searchProviders";
 import { continueWatchingStatusSql, feedSortSql, shortsUiVisibilitySql } from "../feedQuery";
 import { buildCleanupWhere, countCleanupMatches, listCleanupVideoIds, snapshotUserVideoState, applyCleanupAction, restoreUserVideoState, saveBulkUndo, loadBulkUndo, clearBulkUndo, type CleanupFilter } from "../cleanup";
 import { attachLibraryState, videoSelect, type VideoRow } from "../videoRoutesSupport";
@@ -87,7 +90,10 @@ api.get("/in-progress", async (c) => {
     ${videoSelect(uid)}
     JOIN (SELECT video_id, MAX(watched_at) AS last_watched FROM history WHERE user_id = ${uid} GROUP BY video_id) lw ON lw.video_id = v.video_id
     WHERE v.published_at IS NOT NULL AND v.published_at != ''
-      AND v.is_private = 0 AND v.is_unavailable = 0
+      -- Something to carry on with has to be openable. A video deleted since it
+      -- was started would otherwise head this shelf for good, being the most
+      -- recently watched thing on it.
+      AND COALESCE(v.is_unavailable, 0) = 0 AND COALESCE(v.is_private, 0) = 0
       AND uv.watch_position IS NOT NULL AND uv.watch_duration IS NOT NULL
       AND uv.watch_duration > 30
       AND uv.watch_position >= 3
@@ -101,24 +107,18 @@ api.get("/in-progress", async (c) => {
   return c.json({ videos: await attachTags(uid, rows) });
 });
 
-api.get("/search/suggest", async (c) => {
-  const uid = currentUserId(c);
-  const query = (c.req.query("q") ?? "").trim().slice(0, 100);
-  if (query.length < 2) return c.json({ channels: [], suggestions: [] });
-  // Escape LIKE metacharacters so a user's literal prefix is matched literally.
-  const escaped = query.replace(/[\\%_]/g, "\\$&");
-  const pattern = `%${escaped}%`;
-  const channels = await database.prepare(`
-    SELECT ch.channel_id, COALESCE(NULLIF(ch.custom_title, ''), ch.title) AS title, ch.thumbnail
-    FROM user_channels uc JOIN channels ch ON ch.channel_id = uc.channel_id
-    WHERE uc.user_id = ? AND uc.followed = 1 AND ch.external = 0
-      AND COALESCE(NULLIF(ch.custom_title, ''), ch.title) LIKE ? ESCAPE '\\'
-    ORDER BY CASE WHEN COALESCE(NULLIF(ch.custom_title, ''), ch.title) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
-      title COLLATE NOCASE LIMIT 4
-  `).all(uid, pattern, `${escaped}%`) as { channel_id: string; title: string; thumbnail: string | null }[];
-  const suggestions = childLocalOnly(uid) ? [] : await searchQuerySuggestions(query, uid, getUserSetting(uid, "language"), c.req.raw.signal);
-  return c.json({ channels, suggestions });
-});
+/**
+ * The language this reader's results are named in.
+ *
+ * A search is answered to whoever asked it, so it follows their own interface
+ * language rather than the one the library is kept in — the two differ on any
+ * instance whose profiles do not all read the same language, and a French
+ * profile was being handed English titles because the primary profile was set
+ * up in English.
+ */
+function readerLanguage(userId: number): PanelLanguage {
+  return panelLanguage(getUserSetting(userId, "language"));
+}
 
 function askedLanguage(c: Context, userId: number): PanelLanguage {
   return languageAsked(c.req.query("hl"), readerLanguage(userId));
@@ -232,14 +232,16 @@ api.get("/search/suggest", async (c) => {
   const q = c.req.query("q")?.trim();
   if (!q) return c.json({ suggestions: [], channels: [] });
 
+  // Escape LIKE metacharacters so a user's literal prefix is matched literally.
+  const escaped = q.replace(/[\\%_]/g, "\\$&");
   const channels = await database.prepare(
     `SELECT ch.channel_id, COALESCE(ch.custom_title, ch.title) AS title, ch.thumbnail
        FROM channels ch
        JOIN user_channels uc ON uc.channel_id = ch.channel_id AND uc.user_id = ? AND uc.followed = 1
-      WHERE ch.external = 0 AND COALESCE(ch.custom_title, ch.title) LIKE ?
+      WHERE ch.external = 0 AND COALESCE(ch.custom_title, ch.title) LIKE ? ESCAPE '\\'
       ORDER BY COALESCE(ch.custom_title, ch.title) COLLATE NOCASE
       LIMIT 4`
-  ).all(uid, `%${q}%`);
+  ).all(uid, `%${escaped}%`);
 
   // Restricted child profiles never see anything but their own library.
   const language = askedLanguage(c, uid);

@@ -16,14 +16,19 @@ export function useAudioStallRecovery({
   audioRef,
   enabled,
   rebuild,
+  skip,
 }: {
   audioRef: RefObject<HTMLAudioElement | null>;
   enabled: boolean;
   /** Replace the source, keeping the listener's position. Called at most once at a time. */
   rebuild: () => Promise<void>;
+  /** True while the element is playing something this hook is not watching (the page moved on to another track). */
+  skip?: () => boolean;
 }): void {
   const rebuildRef = useRef(rebuild);
   rebuildRef.current = rebuild;
+  const skipRef = useRef(skip);
+  skipRef.current = skip;
 
   useEffect(() => {
     if (!enabled) return;
@@ -31,7 +36,7 @@ export function useAudioStallRecovery({
     let rebuilding = false;
     const timer = window.setInterval(() => {
       const audio = audioRef.current;
-      if (!audio || rebuilding) return;
+      if (!audio || rebuilding || skipRef.current?.()) return;
       const step = audioStallStep(watch, {
         at: Date.now(),
         currentTime: audio.currentTime,

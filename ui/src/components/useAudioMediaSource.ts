@@ -124,6 +124,7 @@ export function useAudioMediaSource({
       if (!cancelled && !attachProgressive()) fatal();
     });
 
+    const cleanup = () => { hls?.destroy(); detach(); };
     return cleanup;
   }, [audioRef, autoplay, hasPlayed, live, onFatalError, playlistSrc, progressiveSrc]);
 }
