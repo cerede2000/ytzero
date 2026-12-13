@@ -28,7 +28,6 @@ export default function TopBarSearch({ mobileOpen, onMobileOpenChange }: TopBarS
     event.preventDefault();
     navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/");
     onMobileOpenChange(false);
-    inputRef.current?.blur();
   };
 
   return (
@@ -48,9 +47,6 @@ export default function TopBarSearch({ mobileOpen, onMobileOpenChange }: TopBarS
           placeholder={t("searchPlaceholder")}
           value={q}
           onChange={(event) => setQ(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && mobileOpen) onMobileOpenChange(false);
-          }}
         />
         <button type="submit" className="search-btn" aria-label={t("search")}>
           <Search />
