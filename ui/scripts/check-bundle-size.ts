@@ -10,7 +10,7 @@ const assetsDirectory = resolve(distDirectory, "assets");
  * size of any single chunk. Route budgets cover only what a lazy route adds on
  * top of that eager set (its chunk, its static dependencies and its CSS).
  */
-const eagerBudgets = { javascript: 600_000, css: 107_000 };
+const eagerBudgets = { javascript: 600_000, css: 108_000 }; // css +1 KB: collapsible mobile search
 
 /*
  * Route ceilings are the measured size plus a deliberate margin of about 2%,
