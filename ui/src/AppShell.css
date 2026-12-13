@@ -675,6 +675,31 @@ body.cinema .topbar.topbar--solid {
 }
 .search-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
 .search-btn:hover { background: var(--surface-3); }
+.search-wrap input::-webkit-search-decoration,
+.search-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
+/* Mobile search: collapsed behind an icon, expanded over the whole top bar. */
+.topbar .topbar-search-toggle,
+.topbar .topbar-search-close { display: none; flex-shrink: 0; }
+
+@media (max-width: 640px) {
+  .topbar .search-wrap { display: none; }
+  .topbar .topbar-search-toggle { display: inline-flex; margin-left: auto; }
+  .topbar .profile-menu { margin-left: 0; }
+
+  .topbar--search-open > :not(.search-wrap, .topbar-search-close, .topbar-refresh-progress) { display: none !important; }
+  .topbar--search-open .topbar-search-close { display: inline-flex; }
+  .topbar--search-open .search-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    width: auto;
+    height: 40px;
+    margin: 0;
+  }
+  /* 16px keeps iOS Safari from zooming the page when the field gets focus. */
+  .topbar--search-open .search-wrap input { font-size: 16px; padding-inline: 16px; }
+  .topbar--search-open .search-btn { width: 52px; }
+}
 
 .toolbar {
   display: flex;
