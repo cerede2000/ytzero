@@ -1,12 +1,11 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Menu, Play, RefreshCw, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Menu, Play, RefreshCw } from "lucide-react";
 import type { ProfilePermissions } from "../api";
 import { emit, subscribe } from "../events";
 import ProfileMenu from "../components/ProfileMenu";
-import { IconButton } from "../components/ui/Button";
-import { useI18n } from "../i18n";
 import { toggleSidebar } from "./sidebarVisibility";
+import TopBarSearch from "./TopBarSearch";
 
 function SpyLogo() {
   return (
@@ -45,26 +44,13 @@ export default function AppTopBar({
   incognito,
   onIncognitoChange,
 }: AppTopBarProps) {
-  const { t } = useI18n();
-  const navigate = useNavigate();
   const location = useLocation();
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [solid, setSolid] = useState(window.scrollY > 8);
   const [feedRefreshing, setFeedRefreshing] = useState(false);
   const feedRefreshStartedAtRef = useRef(0);
   const feedRefreshFinishTimerRef = useRef<number | null>(null);
   const scrollAfterFeedRefreshRef = useRef(false);
-  // Small screens collapse the search field behind an icon; opening it gives
-  // the field the whole top bar instead of the few pixels left between icons.
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (mobileSearchOpen) searchInputRef.current?.focus();
-  }, [mobileSearchOpen]);
-
-  useEffect(() => setQ(params.get("q") ?? ""), [params]);
 
   useEffect(() => {
     const onScroll = () => setSolid(window.scrollY > 8);
@@ -105,13 +91,6 @@ export default function AppTopBar({
     };
   }, []);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/");
-    setMobileSearchOpen(false);
-    searchInputRef.current?.blur();
-  };
-
   return (
     <div
       className={`topbar${solid ? " topbar--solid" : ""}${incognito ? " topbar--incognito" : ""}${feedRefreshing ? " topbar--feed-refreshing" : ""}${mobileSearchOpen ? " topbar--search-open" : ""}`}
@@ -151,36 +130,7 @@ export default function AppTopBar({
         <span className="logo-text">{appName}</span>
       </Link>
       <span className="topbar-refresh-progress" aria-hidden="true" />
-      <IconButton
-        variant="ghost"
-        className="topbar-search-close"
-        label={t("back")}
-        icon={<ArrowLeft size={20} />}
-        onClick={() => setMobileSearchOpen(false)}
-      />
-      <form className="search-wrap" role="search" onSubmit={submit}>
-        <input
-          ref={searchInputRef}
-          type="search"
-          enterKeyHint="search"
-          placeholder={t("searchPlaceholder")}
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && mobileSearchOpen) setMobileSearchOpen(false);
-          }}
-        />
-        <button type="submit" className="search-btn" aria-label={t("search")}>
-          <Search />
-        </button>
-      </form>
-      <IconButton
-        variant="ghost"
-        className="topbar-search-toggle"
-        label={t("search")}
-        icon={<Search size={20} />}
-        onClick={() => setMobileSearchOpen(true)}
-      />
+      <TopBarSearch mobileOpen={mobileSearchOpen} onMobileOpenChange={setMobileSearchOpen} />
       <ProfileMenu
         isAdmin={isAdmin}
         isChildProfile={isChildProfile}
