@@ -69,6 +69,16 @@ function el<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
+// The toggle rows of the settings panel: the switch holds the state.
+function isOn(row: HTMLElement): boolean {
+  return row.querySelector(".toggle-switch")!.classList.contains("on");
+}
+
+function setToggle(row: HTMLElement, on: boolean): void {
+  row.querySelector(".toggle-switch")!.classList.toggle("on", on);
+  row.setAttribute("aria-checked", String(on));
+}
+
 const video = el<HTMLVideoElement>("video");
 const linkField = el<HTMLInputElement>("link");
 const playerBox = el("player");
@@ -84,10 +94,12 @@ const muteButton = el<HTMLButtonElement>("mute");
 const volume = el<HTMLInputElement>("volume");
 const qualitySelect = el<HTMLSelectElement>("quality");
 const trackSelect = el<HTMLSelectElement>("track");
-const audioOnlyBox = el<HTMLInputElement>("audioonly");
+const audioOnlyBox = el<HTMLButtonElement>("audioonly");
 const subsSelect = el<HTMLSelectElement>("subs");
 const speedSelect = el<HTMLSelectElement>("speed");
-const loopBox = el<HTMLInputElement>("loop");
+const loopBox = el<HTMLButtonElement>("loop");
+const statsOverlay = el("stats-overlay");
+const statsContent = el("stats-content");
 const pipButton = el<HTMLButtonElement>("pip");
 const marks = el("marks");
 const thumb = el("thumb");
@@ -199,12 +211,25 @@ function codecRank(f: VideoFormat): number {
   return name === "VP9" ? 1 : 2;
 }
 
-function qualityList(formats: VideoFormat[]): VideoFormat[] {
+function pictureLabel(f: VideoFormat): string {
+  return f.qualityLabel || `${f.height}p`;
+}
+
+function formatLabel(f: VideoFormat): string {
+  return `${codecName(f.mimeType)} ${resolution(f)}p`;
+}
+
+// What the browser can play, without HDR as long as something else exists.
+function playableFormats(formats: VideoFormat[]): VideoFormat[] {
   const supported = formats.filter((f) => isMseTypeSupported(f.mimeType));
   const sdr = supported.filter((f) => !f.hdr);
+  return sdr.length ? sdr : supported;
+}
+
+function qualityList(formats: VideoFormat[]): VideoFormat[] {
   const byLabel = new Map<string, VideoFormat>();
-  for (const f of sdr.length ? sdr : supported) {
-    const label = f.qualityLabel || `${f.height}p`;
+  for (const f of playableFormats(formats)) {
+    const label = pictureLabel(f);
     const best = byLabel.get(label);
     if (!best || codecRank(f) < codecRank(best) || (codecRank(f) === codecRank(best) && f.bitrate > best.bitrate)) byLabel.set(label, f);
   }
@@ -228,7 +253,7 @@ function pickAudio(info: VideoInfo): AudioFormat | undefined {
 function fillMenus(p: Playback): void {
   qualitySelect.replaceChildren(...p.qualities.map((f) => new Option(`${f.qualityLabel || `${f.height}p`} (${codecName(f.mimeType)})`, String(f.itag))));
   qualitySelect.value = String(p.quality.itag);
-  qualitySelect.disabled = p.qualities.length < 2 || audioOnlyBox.checked;
+  qualitySelect.disabled = p.qualities.length < 2 || isOn(audioOnlyBox);
   const tracks = new Map<string, AudioFormat>();
   const codec = codecName(p.audio.mimeType);
   const all = supportedAudio(p.info);
@@ -334,7 +359,7 @@ function stepSpeed(step: number): void {
 }
 
 function applyLoop(): void {
-  video.loop = loopBox.checked;
+  video.loop = isOn(loopBox);
 }
 
 function togglePip(): void {
@@ -432,7 +457,7 @@ async function load(link: string): Promise<void> {
   try {
     const engine = new TypeTypeMsePlayer(video, {
       endpoint: `${location.origin}/api`, videoId: info.videoId, videoItag: quality.itag, audioItag: audio.itag,
-      audioTrackId: audio.trackId, isLive: info.isLive, startTimeMs: info.startMs, audioOnly: audioOnlyBox.checked,
+      audioTrackId: audio.trackId, isLive: info.isLive, startTimeMs: info.startMs, audioOnly: isOn(audioOnlyBox),
     });
     const errorGuard = new TransientErrorGuard(() => {
       if (current?.run === run) failure("La lecture est bloquée par des erreurs répétées.", "transient_stall");
@@ -568,7 +593,7 @@ async function changeFormats(quality: VideoFormat, audio: AudioFormat): Promise<
   const began = performance.now();
   try {
     await p.engine.setQuality({ videoItag: quality.itag, audioItag: audio.itag, audioTrackId: audio.trackId });
-    if (qualityChanged && !audioOnlyBox.checked) {
+    if (qualityChanged && !isOn(audioOnlyBox)) {
       while (current === p && serial === p.switchSerial && performance.now() - began < 30_000) {
         if (video.videoHeight === quality.height) {
           measures.qualityMs = performance.now() - began;
@@ -581,6 +606,7 @@ async function changeFormats(quality: VideoFormat, audio: AudioFormat): Promise<
     if (current === p && serial === p.switchSerial && !isAbort(error)) {
       p.quality = previous.quality;
       p.audio = previous.audio;
+      p.qualities = p.qualities.map((q) => (pictureLabel(q) === pictureLabel(previous.quality) ? previous.quality : q));
       fillMenus(p);
       failure("Le changement de format a échoué.", error);
     }
@@ -668,6 +694,7 @@ function syncSettingsLabels(): void {
   const p = current;
   const ql = el("settings-quality-label");
   ql.textContent = p ? (p.quality.qualityLabel || `${p.quality.height}p`) : "—";
+  el("settings-format-label").textContent = p ? formatLabel(p.quality) : "—";
   const sl = el("settings-speed-label");
   const spd = Number(speedSelect.value);
   sl.textContent = spd === 1 ? "Normal" : `${spd}×`;
@@ -699,6 +726,44 @@ function fillSettingsQuality(): void {
     });
     return btn;
   }));
+}
+
+// One resolution per codec. The chosen format takes its place in the quality list, which the hidden select reads.
+function fillSettingsFormat(): void {
+  const p = current;
+  if (!p) return;
+  const byCodec = new Map<string, Map<string, VideoFormat>>();
+  for (const f of playableFormats(p.info.video)) {
+    const codec = codecName(f.mimeType);
+    const byLabel = byCodec.get(codec) ?? new Map<string, VideoFormat>();
+    byCodec.set(codec, byLabel);
+    const best = byLabel.get(pictureLabel(f));
+    if (!best || f.bitrate > best.bitrate) byLabel.set(pictureLabel(f), f);
+  }
+  const items: HTMLElement[] = [];
+  for (const [codec, byLabel] of byCodec) {
+    const heading = document.createElement("div");
+    heading.className = "settings-group";
+    heading.textContent = codec;
+    items.push(heading);
+    for (const f of [...byLabel.values()].sort((a, b) => resolution(b) - resolution(a) || b.height - a.height)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `settings-option${f.itag === p.quality.itag ? " active" : ""}`;
+      btn.textContent = `${codec} ${pictureLabel(f)}`;
+      btn.addEventListener("click", () => {
+        if (current !== p) return;
+        p.qualities = p.qualities.map((q) => (pictureLabel(q) === pictureLabel(f) ? f : q));
+        fillMenus(p);
+        qualitySelect.value = String(f.itag);
+        qualitySelect.dispatchEvent(new Event("change"));
+        showSettingsPage("main");
+        syncSettingsLabels();
+      });
+      items.push(btn);
+    }
+  }
+  el("format-options").replaceChildren(...items);
 }
 
 function fillSettingsSpeed(): void {
@@ -786,6 +851,7 @@ for (const row of settingsPanel.querySelectorAll<HTMLElement>(".settings-row[dat
     const page = row.dataset.page!;
     showSettingsPage(page);
     if (page === "quality") fillSettingsQuality();
+    else if (page === "format") fillSettingsFormat();
     else if (page === "speed") fillSettingsSpeed();
     else if (page === "subs") fillSettingsSubs();
     else if (page === "track") fillSettingsTrack();
@@ -819,7 +885,7 @@ function showAudioBadge(show: boolean): void {
 async function setAudioOnly(): Promise<void> {
   const p = current;
   if (!p) return;
-  const wanted = audioOnlyBox.checked;
+  const wanted = isOn(audioOnlyBox);
   poster.hidden = !wanted;
   qualitySelect.disabled = wanted || p.qualities.length < 2;
 
@@ -831,7 +897,7 @@ async function setAudioOnly(): Promise<void> {
       await p.engine.setAudioOnly(true);
     } catch (error) {
       if (current === p && !isAbort(error)) {
-        audioOnlyBox.checked = false;
+        setToggle(audioOnlyBox, false);
         poster.hidden = false;
         qualitySelect.disabled = p.qualities.length < 2;
         failure("Le changement de mode a échoué.", error);
@@ -896,7 +962,7 @@ video.addEventListener("playing", () => {
   const p = current;
   if (!p) return;
   bigPlay.hidden = true;
-  poster.hidden = !audioOnlyBox.checked;
+  poster.hidden = !isOn(audioOnlyBox);
   showStep(null);
   p.errorGuard.recordProgress();
   if (!measures.started) {
@@ -1132,8 +1198,19 @@ subsBtn.addEventListener("click", () => {
 });
 subsSelect.addEventListener("change", () => selectSubtitles(current?.info.captions ?? []));
 speedSelect.addEventListener("change", applySpeed);
-loopBox.addEventListener("change", applyLoop);
-audioOnlyBox.addEventListener("change", () => void setAudioOnly());
+for (const btn of settingsPanel.querySelectorAll<HTMLButtonElement>(".settings-row-toggle")) {
+  btn.addEventListener("click", () => {
+    const on = !isOn(btn);
+    setToggle(btn, on);
+    const toggle = btn.dataset.toggle;
+    if (toggle === "audioonly") void setAudioOnly();
+    else if (toggle === "loop") applyLoop();
+    else if (toggle === "stats") {
+      statsOverlay.hidden = !on;
+      updateStats();
+    }
+  });
+}
 qualitySelect.addEventListener("change", () => {
   const f = current?.qualities.find((q) => String(q.itag) === qualitySelect.value);
   if (current && f) void changeFormats(f, current.audio);
@@ -1185,7 +1262,7 @@ document.addEventListener("keydown", (event) => {
   else if (key === ">") stepSpeed(0.25);
   else if (key === "i") togglePip();
   else if (key === "b") {
-    loopBox.checked = !loopBox.checked;
+    setToggle(loopBox, !isOn(loopBox));
     applyLoop();
   }
   else if (key === "c") {
@@ -1520,12 +1597,31 @@ function measureRows(): [string, string][] {
     ["Dernier changement de qualité", duration(measures.qualityMs)],
     ["Images perdues / total", quality ? `${quality.droppedVideoFrames} / ${quality.totalVideoFrames}` : dash],
     ["Résolution réelle", p && video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : dash],
-    ["Codecs", p ? [audioOnlyBox.checked ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ") : dash],
+    ["Codecs", p ? [isOn(audioOnlyBox) ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ") : dash],
     ["Cache du moteur", megabytes(status?.engine.sessionBytes)],
     ["Sessions (dont en sommeil)", status ? `${status.engine.sessions} (${status.engine.asleep})` : dash],
     ["RAM du conteneur (dont anonyme)", c ? `${megabytes(c.memoryBytes)} (${megabytes(c.memoryAnonBytes)})` : dash],
     ["CPU du conteneur (100 % = 1 cœur)", cpuPercent === null ? dash : `${cpuPercent.toFixed(0)} % sur ${c?.cpus ?? dash} cœurs`],
   ];
+}
+
+// The overlay on the picture, from the same sources as the measures.
+function updateStats(): void {
+  if (statsOverlay.hidden) return;
+  const p = current;
+  let text = "Aucune vidéo en cours";
+  if (p) {
+    const audioOnly = isOn(audioOnlyBox);
+    const frames = measures.started ? video.getVideoPlaybackQuality?.() : undefined;
+    const mbps = (bitrate: number) => (bitrate / 1_000_000).toFixed(2).replace(".", ",");
+    text = [
+      `Résolution : ${!audioOnly && video.videoWidth ? `${video.videoWidth}×${video.videoHeight}` : dash}`,
+      `Codecs : ${[audioOnly ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ")}`,
+      `Débit annoncé : ${[audioOnly ? null : mbps(p.quality.bitrate), mbps(p.audio.bitrate)].filter(Boolean).join(" + ")} Mbit/s`,
+      `Images perdues : ${!audioOnly && frames ? `${frames.droppedVideoFrames} / ${frames.totalVideoFrames}` : dash}`,
+    ].join("\n");
+  }
+  if (statsContent.textContent !== text) statsContent.textContent = text;
 }
 
 const measureList = el("measures");
@@ -1541,6 +1637,7 @@ const measureValues = measureRows().map(([name]) => {
 
 function render(): void {
   draw();
+  updateStats();
   measureRows().forEach(([, value], i) => {
     const dd = measureValues[i];
     if (dd && dd.textContent !== value) dd.textContent = value;

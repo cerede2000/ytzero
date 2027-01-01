@@ -4060,6 +4060,13 @@ function el(id) {
   if (!found) throw new Error(`missing #${id}`);
   return found;
 }
+function isOn(row) {
+  return row.querySelector(".toggle-switch").classList.contains("on");
+}
+function setToggle(row, on) {
+  row.querySelector(".toggle-switch").classList.toggle("on", on);
+  row.setAttribute("aria-checked", String(on));
+}
 var video = el("video");
 var linkField = el("link");
 var playerBox = el("player");
@@ -4079,6 +4086,8 @@ var audioOnlyBox = el("audioonly");
 var subsSelect = el("subs");
 var speedSelect = el("speed");
 var loopBox = el("loop");
+var statsOverlay = el("stats-overlay");
+var statsContent = el("stats-content");
 var pipButton = el("pip");
 var marks = el("marks");
 var thumb = el("thumb");
@@ -4168,12 +4177,21 @@ function codecRank(f) {
   if (name === "H.264") return resolution(f) <= 1080 ? 0 : 3;
   return name === "VP9" ? 1 : 2;
 }
-function qualityList(formats) {
+function pictureLabel(f) {
+  return f.qualityLabel || `${f.height}p`;
+}
+function formatLabel(f) {
+  return `${codecName(f.mimeType)} ${resolution(f)}p`;
+}
+function playableFormats(formats) {
   const supported = formats.filter((f) => isMseTypeSupported(f.mimeType));
   const sdr = supported.filter((f) => !f.hdr);
+  return sdr.length ? sdr : supported;
+}
+function qualityList(formats) {
   const byLabel = /* @__PURE__ */ new Map();
-  for (const f of sdr.length ? sdr : supported) {
-    const label = f.qualityLabel || `${f.height}p`;
+  for (const f of playableFormats(formats)) {
+    const label = pictureLabel(f);
     const best = byLabel.get(label);
     if (!best || codecRank(f) < codecRank(best) || codecRank(f) === codecRank(best) && f.bitrate > best.bitrate) byLabel.set(label, f);
   }
@@ -4193,7 +4211,7 @@ function pickAudio(info) {
 function fillMenus(p) {
   qualitySelect.replaceChildren(...p.qualities.map((f) => new Option(`${f.qualityLabel || `${f.height}p`} (${codecName(f.mimeType)})`, String(f.itag))));
   qualitySelect.value = String(p.quality.itag);
-  qualitySelect.disabled = p.qualities.length < 2 || audioOnlyBox.checked;
+  qualitySelect.disabled = p.qualities.length < 2 || isOn(audioOnlyBox);
   const tracks = /* @__PURE__ */ new Map();
   const codec = codecName(p.audio.mimeType);
   const all = supportedAudio(p.info);
@@ -4290,7 +4308,7 @@ function stepSpeed(step) {
   applySpeed();
 }
 function applyLoop() {
-  video.loop = loopBox.checked;
+  video.loop = isOn(loopBox);
 }
 function togglePip() {
   if (!document.pictureInPictureEnabled) return;
@@ -4384,7 +4402,7 @@ async function load(link) {
       audioTrackId: audio.trackId,
       isLive: info.isLive,
       startTimeMs: info.startMs,
-      audioOnly: audioOnlyBox.checked
+      audioOnly: isOn(audioOnlyBox)
     });
     const errorGuard = new TransientErrorGuard(() => {
       if (current?.run === run) failure("La lecture est bloqu\xE9e par des erreurs r\xE9p\xE9t\xE9es.", "transient_stall");
@@ -4528,7 +4546,7 @@ async function changeFormats(quality, audio) {
   const began = performance.now();
   try {
     await p.engine.setQuality({ videoItag: quality.itag, audioItag: audio.itag, audioTrackId: audio.trackId });
-    if (qualityChanged && !audioOnlyBox.checked) {
+    if (qualityChanged && !isOn(audioOnlyBox)) {
       while (current === p && serial === p.switchSerial && performance.now() - began < 3e4) {
         if (video.videoHeight === quality.height) {
           measures.qualityMs = performance.now() - began;
@@ -4541,6 +4559,7 @@ async function changeFormats(quality, audio) {
     if (current === p && serial === p.switchSerial && !isAbort(error)) {
       p.quality = previous.quality;
       p.audio = previous.audio;
+      p.qualities = p.qualities.map((q) => pictureLabel(q) === pictureLabel(previous.quality) ? previous.quality : q);
       fillMenus(p);
       failure("Le changement de format a \xE9chou\xE9.", error);
     }
@@ -4616,6 +4635,7 @@ function syncSettingsLabels() {
   const p = current;
   const ql = el("settings-quality-label");
   ql.textContent = p ? p.quality.qualityLabel || `${p.quality.height}p` : "\u2014";
+  el("settings-format-label").textContent = p ? formatLabel(p.quality) : "\u2014";
   const sl = el("settings-speed-label");
   const spd = Number(speedSelect.value);
   sl.textContent = spd === 1 ? "Normal" : `${spd}\xD7`;
@@ -4646,6 +4666,42 @@ function fillSettingsQuality() {
     });
     return btn;
   }));
+}
+function fillSettingsFormat() {
+  const p = current;
+  if (!p) return;
+  const byCodec = /* @__PURE__ */ new Map();
+  for (const f of playableFormats(p.info.video)) {
+    const codec = codecName(f.mimeType);
+    const byLabel = byCodec.get(codec) ?? /* @__PURE__ */ new Map();
+    byCodec.set(codec, byLabel);
+    const best = byLabel.get(pictureLabel(f));
+    if (!best || f.bitrate > best.bitrate) byLabel.set(pictureLabel(f), f);
+  }
+  const items = [];
+  for (const [codec, byLabel] of byCodec) {
+    const heading = document.createElement("div");
+    heading.className = "settings-group";
+    heading.textContent = codec;
+    items.push(heading);
+    for (const f of [...byLabel.values()].sort((a, b) => resolution(b) - resolution(a) || b.height - a.height)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `settings-option${f.itag === p.quality.itag ? " active" : ""}`;
+      btn.textContent = `${codec} ${pictureLabel(f)}`;
+      btn.addEventListener("click", () => {
+        if (current !== p) return;
+        p.qualities = p.qualities.map((q) => pictureLabel(q) === pictureLabel(f) ? f : q);
+        fillMenus(p);
+        qualitySelect.value = String(f.itag);
+        qualitySelect.dispatchEvent(new Event("change"));
+        showSettingsPage("main");
+        syncSettingsLabels();
+      });
+      items.push(btn);
+    }
+  }
+  el("format-options").replaceChildren(...items);
 }
 function fillSettingsSpeed() {
   const presets = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -4728,6 +4784,7 @@ for (const row of settingsPanel.querySelectorAll(".settings-row[data-page]")) {
     const page = row.dataset.page;
     showSettingsPage(page);
     if (page === "quality") fillSettingsQuality();
+    else if (page === "format") fillSettingsFormat();
     else if (page === "speed") fillSettingsSpeed();
     else if (page === "subs") fillSettingsSubs();
     else if (page === "track") fillSettingsTrack();
@@ -4761,7 +4818,7 @@ function showAudioBadge(show) {
 async function setAudioOnly() {
   const p = current;
   if (!p) return;
-  const wanted = audioOnlyBox.checked;
+  const wanted = isOn(audioOnlyBox);
   poster.hidden = !wanted;
   qualitySelect.disabled = wanted || p.qualities.length < 2;
   if (wanted) {
@@ -4771,7 +4828,7 @@ async function setAudioOnly() {
       await p.engine.setAudioOnly(true);
     } catch (error) {
       if (current === p && !isAbort(error)) {
-        audioOnlyBox.checked = false;
+        setToggle(audioOnlyBox, false);
         poster.hidden = false;
         qualitySelect.disabled = p.qualities.length < 2;
         failure("Le changement de mode a \xE9chou\xE9.", error);
@@ -4826,7 +4883,7 @@ video.addEventListener("playing", () => {
   const p = current;
   if (!p) return;
   bigPlay.hidden = true;
-  poster.hidden = !audioOnlyBox.checked;
+  poster.hidden = !isOn(audioOnlyBox);
   showStep(null);
   p.errorGuard.recordProgress();
   if (!measures.started) {
@@ -5063,8 +5120,19 @@ subsBtn.addEventListener("click", () => {
 });
 subsSelect.addEventListener("change", () => selectSubtitles(current?.info.captions ?? []));
 speedSelect.addEventListener("change", applySpeed);
-loopBox.addEventListener("change", applyLoop);
-audioOnlyBox.addEventListener("change", () => void setAudioOnly());
+for (const btn of settingsPanel.querySelectorAll(".settings-row-toggle")) {
+  btn.addEventListener("click", () => {
+    const on = !isOn(btn);
+    setToggle(btn, on);
+    const toggle = btn.dataset.toggle;
+    if (toggle === "audioonly") void setAudioOnly();
+    else if (toggle === "loop") applyLoop();
+    else if (toggle === "stats") {
+      statsOverlay.hidden = !on;
+      updateStats();
+    }
+  });
+}
 qualitySelect.addEventListener("change", () => {
   const f = current?.qualities.find((q) => String(q.itag) === qualitySelect.value);
   if (current && f) void changeFormats(f, current.audio);
@@ -5117,7 +5185,7 @@ document.addEventListener("keydown", (event) => {
   else if (key === ">") stepSpeed(0.25);
   else if (key === "i") togglePip();
   else if (key === "b") {
-    loopBox.checked = !loopBox.checked;
+    setToggle(loopBox, !isOn(loopBox));
     applyLoop();
   } else if (key === "c") {
     subsBtn.hidden ? void 0 : openSettings();
@@ -5428,12 +5496,29 @@ function measureRows() {
     ["Dernier changement de qualit\xE9", duration(measures.qualityMs)],
     ["Images perdues / total", quality ? `${quality.droppedVideoFrames} / ${quality.totalVideoFrames}` : dash],
     ["R\xE9solution r\xE9elle", p && video.videoWidth ? `${video.videoWidth}\xD7${video.videoHeight}` : dash],
-    ["Codecs", p ? [audioOnlyBox.checked ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ") : dash],
+    ["Codecs", p ? [isOn(audioOnlyBox) ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ") : dash],
     ["Cache du moteur", megabytes(status?.engine.sessionBytes)],
     ["Sessions (dont en sommeil)", status ? `${status.engine.sessions} (${status.engine.asleep})` : dash],
     ["RAM du conteneur (dont anonyme)", c ? `${megabytes(c.memoryBytes)} (${megabytes(c.memoryAnonBytes)})` : dash],
     ["CPU du conteneur (100 % = 1 c\u0153ur)", cpuPercent === null ? dash : `${cpuPercent.toFixed(0)} % sur ${c?.cpus ?? dash} c\u0153urs`]
   ];
+}
+function updateStats() {
+  if (statsOverlay.hidden) return;
+  const p = current;
+  let text = "Aucune vid\xE9o en cours";
+  if (p) {
+    const audioOnly = isOn(audioOnlyBox);
+    const frames = measures.started ? video.getVideoPlaybackQuality?.() : void 0;
+    const mbps = (bitrate) => (bitrate / 1e6).toFixed(2).replace(".", ",");
+    text = [
+      `R\xE9solution : ${!audioOnly && video.videoWidth ? `${video.videoWidth}\xD7${video.videoHeight}` : dash}`,
+      `Codecs : ${[audioOnly ? null : codecs(p.quality.mimeType), codecs(p.audio.mimeType)].filter(Boolean).join(", ")}`,
+      `D\xE9bit annonc\xE9 : ${[audioOnly ? null : mbps(p.quality.bitrate), mbps(p.audio.bitrate)].filter(Boolean).join(" + ")} Mbit/s`,
+      `Images perdues : ${!audioOnly && frames ? `${frames.droppedVideoFrames} / ${frames.totalVideoFrames}` : dash}`
+    ].join("\n");
+  }
+  if (statsContent.textContent !== text) statsContent.textContent = text;
 }
 var measureList = el("measures");
 var measureValues = measureRows().map(([name]) => {
@@ -5447,6 +5532,7 @@ var measureValues = measureRows().map(([name]) => {
 });
 function render() {
   draw();
+  updateStats();
   measureRows().forEach(([, value], i) => {
     const dd = measureValues[i];
     if (dd && dd.textContent !== value) dd.textContent = value;

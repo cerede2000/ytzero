@@ -37,6 +37,9 @@
       <div id="step" class="step" role="status" hidden></div>
       <button id="bigplay" type="button" class="bigplay" aria-label="Lire la vidéo" hidden>&#9654;</button>
       <div id="bezel" class="bezel" hidden></div>
+      <div id="stats-overlay" class="stats-overlay" hidden>
+        <div id="stats-content"></div>
+      </div>
       <div class="controls">
         <div id="seek" class="seek" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
           <div class="track"><div id="buffered" class="buffered"></div><div id="played" class="played"></div><div id="marks"></div></div>
@@ -73,16 +76,85 @@
       <!-- Settings panel: slides up from controls -->
       <div id="settings-panel" class="settings-panel" hidden>
         <div id="settings-main" class="settings-page">
-          <button type="button" class="settings-row" data-page="quality"><span>Qualité</span><span id="settings-quality-label" class="settings-value"></span></button>
-          <button type="button" class="settings-row" data-page="speed"><span>Vitesse</span><span id="settings-speed-label" class="settings-value">Normal</span></button>
-          <button type="button" class="settings-row" data-page="subs" hidden><span>Sous-titres</span><span id="settings-subs-label" class="settings-value">Désactivé</span></button>
-          <button type="button" class="settings-row" data-page="track" hidden><span>Piste audio</span><span id="settings-track-label" class="settings-value"></span></button>
-          <div class="settings-toggle"><label><input id="audioonly" type="checkbox"><span>Audio seul</span></label></div>
-          <div class="settings-toggle"><label><input id="loop" type="checkbox"><span>Boucle</span></label></div>
+          <button type="button" class="settings-row" data-page="quality">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>
+              <span>Qualité</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-quality-label" class="settings-value"></span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
+          <button type="button" class="settings-row" data-page="format">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h2v2H6zm0 4h8v2H6zm10 0h2v2h-2zm-6-4h8v2h-8z"/></svg>
+              <span>Format</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-format-label" class="settings-value"></span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
+          <button type="button" class="settings-row" data-page="speed">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>
+              <span>Vitesse</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-speed-label" class="settings-value">Normal</span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
+          <button type="button" class="settings-row" data-page="subs" hidden>
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 14H4V6h16v12zM6 10h2v2H6v-2zm0 4h8v2H6v-2zm10 0h2v2h-2v-2zm-6-4h8v2h-8v-2z"/></svg>
+              <span>Sous-titres</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-subs-label" class="settings-value">Désactivé</span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
+          <button type="button" class="settings-row" data-page="track" hidden>
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
+              <span>Piste audio</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-track-label" class="settings-value"></span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
+          <button id="audioonly" type="button" class="settings-row settings-row-toggle" data-toggle="audioonly" role="switch" aria-checked="false">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5z"/></svg>
+              <span>Audio seul</span>
+            </span>
+            <div class="toggle-switch"></div>
+          </button>
+          <button id="loop" type="button" class="settings-row settings-row-toggle" data-toggle="loop" role="switch" aria-checked="false">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+              <span>Boucle</span>
+            </span>
+            <div class="toggle-switch"></div>
+          </button>
+          <button id="stats" type="button" class="settings-row settings-row-toggle" data-toggle="stats" role="switch" aria-checked="false">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+              <span>Statistiques avancées</span>
+            </span>
+            <div class="toggle-switch"></div>
+          </button>
         </div>
         <div id="settings-quality" class="settings-page" hidden>
           <button type="button" class="settings-back">← Qualité</button>
           <div id="quality-options" class="settings-options"></div>
+        </div>
+        <div id="settings-format" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Format</button>
+          <div id="format-options" class="settings-options"></div>
         </div>
         <div id="settings-speed" class="settings-page" hidden>
           <button type="button" class="settings-back">← Vitesse</button>
