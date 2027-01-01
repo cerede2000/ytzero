@@ -71,7 +71,7 @@ form { display: flex; gap: 8px; }
 .bezel-text { font-size: 13px; font-weight: 600; color: #fff; }
 .bezel.show { animation: bezelPop .4s ease-out forwards; }
 @keyframes bezelPop { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 1; } 50% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
-.settings-panel { position: absolute; right: 10px; bottom: 54px; z-index: 15; width: 300px; max-height: min(360px, calc(100% - 64px)); overflow-y: auto; background: rgb(28 28 28 / .95); border-radius: 10px; padding: 6px 0; color: #fff; backdrop-filter: blur(8px); transform-origin: bottom right; animation: settingsIn .15s ease-out; }
+.settings-panel { position: absolute; right: 10px; bottom: 54px; z-index: 15; width: 300px; max-height: min(360px, calc(100% - 64px)); overflow-x: hidden; overflow-y: auto; background: rgb(28 28 28 / .95); border-radius: 10px; padding: 6px 0; color: #fff; backdrop-filter: blur(8px); transform-origin: bottom right; animation: settingsIn .15s ease-out; }
 @keyframes settingsIn { from { opacity: 0; transform: scale(.95) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 .settings-page { display: flex; flex-direction: column; }
 .settings-row { all: unset; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; cursor: pointer; font-size: 14px; }
@@ -156,7 +156,14 @@ textarea { display: block; width: 100%; margin-top: 8px; background: var(--panel
 .icon-btn.active { color: #3ea6ff; }
 body.theater header, body.theater main { max-width: 100%; }
 body.theater .player { max-width: 100%; border-radius: 0; border-left: 0; border-right: 0; }
-body.theater .stage { aspect-ratio: 16 / 9; }
+body.theater .stage { aspect-ratio: 21 / 9; }
+/* Black page in both color schemes: the dark palette keeps the text readable. */
+body.theater { color-scheme: dark; --panel: #1b1d20; --text: #ececee; --muted: #a2a5ad; --line: #34373d; background: #000; color: var(--text); }
+body.theater header { opacity: .5; transition: opacity .3s; }
+body.theater header:hover, body.theater header:focus-within { opacity: 1; }
+body.theater .meta, body.theater main > section { opacity: .6; transition: opacity .3s; }
+body.theater .meta:hover, body.theater main > section:hover, body.theater main > section:focus-within { opacity: 1; }
+video::cue { font-size: 1em; color: #fff; background: rgba(0,0,0,0.75); }
 .player-slot { display: flow-root; position: relative; }
 /* A glow of the picture's colours around the player. A canvas keeps its own size under inset alone: it is given one.
    Sideways it stops at the page's padding, or a narrow window would scroll; the blur spreads further by itself. */
@@ -177,3 +184,37 @@ body.theater .stage { aspect-ratio: 16 / 9; }
 .ctx-icon { width: 18px; height: 18px; opacity: .7; flex-shrink: 0; }
 .ctx-menu button { all: unset; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 8px 16px; font-size: 13px; cursor: pointer; }
 .ctx-menu button:hover { background: rgb(255 255 255 / .1); }
+.toolbar-menu { position: absolute; z-index: 20; background: rgb(28 28 28 / .95); border-radius: 8px; padding: 6px 0; color: #fff; backdrop-filter: blur(8px); min-width: 220px; }
+.toolbar-menu-title { padding: 8px 16px 4px; font-size: 12px; color: rgb(255 255 255 / .5); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.toolbar-menu-item { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 13px; cursor: pointer; }
+.toolbar-menu-item:hover { background: rgb(255 255 255 / .1); }
+.toolbar-menu-item input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+.spinner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 12; width: 48px; height: 48px; pointer-events: none; }
+.spinner svg { width: 100%; height: 100%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.settings-page.slide-in-right { animation: slideInRight .2s ease-out; }
+@keyframes slideInRight { from { transform: translateX(30%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.settings-page.slide-in-left { animation: slideInLeft .2s ease-out; }
+@keyframes slideInLeft { from { transform: translateX(-30%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.quality-badge { font-size: 11px; font-weight: 700; padding: 1px 4px; border: 1px solid rgb(255 255 255 / .5); border-radius: 3px; line-height: 1; opacity: .8; user-select: none; }
+.chapter-bar { font-size: 12px; color: rgb(255 255 255 / .7); padding: 0 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shortcuts-overlay { position: absolute; inset: 0; z-index: 20; background: rgb(0 0 0 / .85); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.shortcuts-content { background: rgb(28 28 28 / .95); border-radius: 12px; padding: 20px; max-width: 500px; width: 90%; max-height: 90%; overflow-y: auto; }
+.shortcuts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-size: 16px; font-weight: 600; color: #fff; }
+.shortcuts-close { all: unset; cursor: pointer; font-size: 24px; color: rgb(255 255 255 / .6); padding: 4px; }
+.shortcuts-close:hover { color: #fff; }
+.shortcuts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shortcut { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgb(255 255 255 / .8); }
+.shortcut kbd { display: inline-block; min-width: 28px; text-align: center; padding: 2px 6px; background: rgb(255 255 255 / .15); border: 1px solid rgb(255 255 255 / .2); border-radius: 4px; font-family: inherit; font-size: 12px; color: #fff; }
+@media (max-width: 640px) {
+  .icon-btn { padding: 10px; }
+  .icon-btn svg { width: 28px; height: 28px; }
+  .time { font-size: .78rem; }
+  #volume { width: 60px; }
+  .controls { padding: 60px 8px 8px; }
+  .settings-panel { width: calc(100% - 20px); left: 10px; right: 10px; }
+  .bigplay { width: 64px; height: 44px; }
+  .shortcuts-grid { grid-template-columns: 1fr; }
+  .result-card { border-radius: 0; }
+  .results { gap: 8px; }
+}

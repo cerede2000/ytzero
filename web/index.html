@@ -43,6 +43,9 @@
         <svg viewBox="0 0 24 24" fill="currentColor" width="32" height="32"><path d="M8 5v14l11-7z"/></svg>
       </button>
       <div id="bezel" class="bezel" hidden></div>
+      <div id="spinner" class="spinner" hidden>
+        <svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="white" stroke-width="4" stroke-dasharray="80 50" stroke-linecap="round"/></svg>
+      </div>
       <div id="stats-overlay" class="stats-overlay" hidden>
         <div id="stats-content"></div>
       </div>
@@ -64,7 +67,16 @@
           Statistiques avancées
         </button>
       </div>
+      <div id="toolbar-menu" class="toolbar-menu" hidden>
+        <div class="toolbar-menu-title">Boutons de la barre</div>
+        <label class="toolbar-menu-item"><input type="checkbox" data-toolbar-btn="pip" checked><span>Image dans l'image</span></label>
+        <label class="toolbar-menu-item"><input type="checkbox" data-toolbar-btn="theater" checked><span>Mode cinéma</span></label>
+        <label class="toolbar-menu-item"><input type="checkbox" data-toolbar-btn="subs-btn" checked><span>Sous-titres</span></label>
+        <label class="toolbar-menu-item"><input type="checkbox" data-toolbar-btn="quality-badge" checked><span>Badge qualité</span></label>
+        <label class="toolbar-menu-item"><input type="checkbox" data-toolbar-btn="fullscreen" checked><span>Plein écran</span></label>
+      </div>
       <div class="controls">
+        <div id="chapter-bar" class="chapter-bar" hidden></div>
         <div id="seek" class="seek" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
           <div class="track"><div id="buffered" class="buffered"></div><div id="played" class="played"></div><div id="marks"></div></div>
           <div id="thumb" class="thumb"></div>
@@ -86,6 +98,7 @@
           <button id="subs-btn" type="button" class="icon-btn" aria-label="Sous-titres" title="Sous-titres (c)" hidden>
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 14H4V6h16v12zM6 10h2v2H6v-2zm0 4h8v2H6v-2zm10 0h2v2h-2v-2zm-6-4h8v2h-8v-2z"/></svg>
           </button>
+          <span id="quality-badge" class="quality-badge" hidden></span>
           <button id="settings-btn" type="button" class="icon-btn" aria-label="Paramètres" title="Paramètres (s)">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.48.41l-.36 2.54a7.04 7.04 0 00-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32a.49.49 0 00.59.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7.04 7.04 0 001.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg>
           </button>
@@ -143,6 +156,15 @@
               <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
             </span>
           </button>
+          <button type="button" class="settings-row" data-page="sub-style" hidden>
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z"/></svg>
+              <span>Style des sous-titres</span>
+            </span>
+            <span class="settings-row-right">
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
+          </button>
           <button type="button" class="settings-row" data-page="track" hidden>
             <span class="settings-row-left">
               <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
@@ -159,6 +181,16 @@
               <span>Audio seul</span>
             </span>
             <div class="toggle-switch"></div>
+          </button>
+          <button type="button" class="settings-row" data-page="amplifier">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z"/></svg>
+              <span>Amplificateur</span>
+            </span>
+            <span class="settings-row-right">
+              <span id="settings-amplifier-label" class="settings-value">100%</span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </span>
           </button>
           <button id="loop" type="button" class="settings-row settings-row-toggle" data-toggle="loop" role="switch" aria-checked="false">
             <span class="settings-row-left">
@@ -178,6 +210,13 @@
             <span class="settings-row-left">
               <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
               <span>Lecture auto</span>
+            </span>
+            <div class="toggle-switch on"></div>
+          </button>
+          <button id="ambient-toggle" type="button" class="settings-row settings-row-toggle" data-toggle="ambient" role="switch" aria-checked="true">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm0-5C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z"/></svg>
+              <span>Ambiance</span>
             </span>
             <div class="toggle-switch on"></div>
           </button>
@@ -206,6 +245,42 @@
           <button type="button" class="settings-back">← Piste audio</button>
           <div id="track-options" class="settings-options"></div>
         </div>
+        <div id="settings-sub-style" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Style des sous-titres</button>
+          <div class="settings-options">
+            <div class="settings-group">Taille</div>
+            <button type="button" class="settings-option" data-sub-size="75%">Petit</button>
+            <button type="button" class="settings-option active" data-sub-size="100%">Normal</button>
+            <button type="button" class="settings-option" data-sub-size="150%">Grand</button>
+            <button type="button" class="settings-option" data-sub-size="200%">Très grand</button>
+          </div>
+          <div class="settings-options">
+            <div class="settings-group">Couleur du texte</div>
+            <button type="button" class="settings-option active" data-sub-color="#fff">Blanc</button>
+            <button type="button" class="settings-option" data-sub-color="#ff0">Jaune</button>
+            <button type="button" class="settings-option" data-sub-color="#0f0">Vert</button>
+            <button type="button" class="settings-option" data-sub-color="#0ff">Cyan</button>
+          </div>
+          <div class="settings-options">
+            <div class="settings-group">Fond</div>
+            <button type="button" class="settings-option active" data-sub-bg="rgba(0,0,0,0.75)">Noir semi-transparent</button>
+            <button type="button" class="settings-option" data-sub-bg="rgba(0,0,0,1)">Noir opaque</button>
+            <button type="button" class="settings-option" data-sub-bg="transparent">Aucun</button>
+          </div>
+        </div>
+        <div id="settings-amplifier" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Amplificateur</button>
+          <div class="settings-speed-slider">
+            <input id="amplifier-range" type="range" min="100" max="600" step="10" value="100" aria-label="Amplificateur">
+            <span id="amplifier-value">100%</span>
+          </div>
+          <div class="settings-options">
+            <button type="button" class="settings-option active" data-amp="100">100% (Normal)</button>
+            <button type="button" class="settings-option" data-amp="200">200%</button>
+            <button type="button" class="settings-option" data-amp="400">400%</button>
+            <button type="button" class="settings-option" data-amp="600">600%</button>
+          </div>
+        </div>
       </div>
       <!-- Hidden selects kept for data binding -->
       <select id="quality" aria-hidden="true" hidden disabled></select>
@@ -217,6 +292,37 @@
       </select>
       <select id="track" aria-hidden="true" hidden></select>
       <div id="idle-progress" class="idle-progress"></div>
+      <div id="shortcuts-overlay" class="shortcuts-overlay" hidden>
+        <div class="shortcuts-content">
+          <div class="shortcuts-header">
+            <span>Raccourcis clavier</span>
+            <button type="button" class="shortcuts-close" aria-label="Fermer">&times;</button>
+          </div>
+          <div class="shortcuts-grid">
+            <div class="shortcut"><kbd>Espace</kbd><span>Lecture / Pause</span></div>
+            <div class="shortcut"><kbd>k</kbd><span>Lecture / Pause</span></div>
+            <div class="shortcut"><kbd>←</kbd><span>Reculer 5s</span></div>
+            <div class="shortcut"><kbd>→</kbd><span>Avancer 5s</span></div>
+            <div class="shortcut"><kbd>j</kbd><span>Reculer 10s</span></div>
+            <div class="shortcut"><kbd>l</kbd><span>Avancer 10s</span></div>
+            <div class="shortcut"><kbd>↑</kbd><span>Volume +5%</span></div>
+            <div class="shortcut"><kbd>↓</kbd><span>Volume -5%</span></div>
+            <div class="shortcut"><kbd>f</kbd><span>Plein écran</span></div>
+            <div class="shortcut"><kbd>m</kbd><span>Couper le son</span></div>
+            <div class="shortcut"><kbd>c</kbd><span>Sous-titres</span></div>
+            <div class="shortcut"><kbd>s</kbd><span>Paramètres</span></div>
+            <div class="shortcut"><kbd>i</kbd><span>Image dans l'image</span></div>
+            <div class="shortcut"><kbd>t</kbd><span>Mode cinéma</span></div>
+            <div class="shortcut"><kbd>b</kbd><span>Boucle</span></div>
+            <div class="shortcut"><kbd>a</kbd><span>Audio seul</span></div>
+            <div class="shortcut"><kbd>&lt; / &gt;</kbd><span>Vitesse ±0.25</span></div>
+            <div class="shortcut"><kbd>0-9</kbd><span>Aller à 0%-90%</span></div>
+            <div class="shortcut"><kbd>Home</kbd><span>Début</span></div>
+            <div class="shortcut"><kbd>End</kbd><span>Fin</span></div>
+            <div class="shortcut"><kbd>?</kbd><span>Ce menu</span></div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
   </div>

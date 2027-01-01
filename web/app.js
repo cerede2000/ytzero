@@ -4102,6 +4102,22 @@ var speedValue = el("speed-value");
 var theaterButton = el("theater");
 var miniClose = el("mini-close");
 var ctxMenu = el("ctx-menu");
+var spinner = el("spinner");
+var qualityBadge = el("quality-badge");
+var chapterBar = el("chapter-bar");
+var shortcutsOverlay = el("shortcuts-overlay");
+var subStyleRow = document.querySelector('[data-page="sub-style"]');
+var audioCtx = null;
+var gainNode = null;
+var sourceNode = null;
+function ensureAudioAmplifier() {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+  gainNode = audioCtx.createGain();
+  sourceNode = audioCtx.createMediaElementSource(video);
+  sourceNode.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+}
 var nativeAudio = document.createElement("audio");
 nativeAudio.preload = "auto";
 stage.appendChild(nativeAudio);
@@ -4162,6 +4178,12 @@ function failure(message, error) {
     } else showError(message, detail);
   }, 50);
 }
+function updateQualityBadge(label) {
+  const height = Number(/(\d+)p/.exec(label)?.[1] ?? 0);
+  const badge = height >= 2160 ? "4K" : height >= 1440 ? "QHD" : height >= 720 ? "HD" : "";
+  qualityBadge.textContent = badge;
+  qualityBadge.hidden = !badge;
+}
 function codecName(mime) {
   if (mime.includes("avc1")) return "H.264";
   if (mime.includes("av01")) return "AV1";
@@ -4215,6 +4237,7 @@ function pickAudio(info) {
 function fillMenus(p) {
   qualitySelect.replaceChildren(...p.qualities.map((f) => new Option(`${f.qualityLabel || `${f.height}p`} (${codecName(f.mimeType)})`, String(f.itag))));
   qualitySelect.value = String(p.quality.itag);
+  updateQualityBadge(pictureLabel(p.quality));
   qualitySelect.disabled = p.qualities.length < 2 || isOn(audioOnlyBox);
   const tracks = /* @__PURE__ */ new Map();
   const codec = codecName(p.audio.mimeType);
@@ -4237,6 +4260,7 @@ function fillSubtitles(captions) {
   subsSelect.replaceChildren(new Option("D\xE9sactiv\xE9", ""), ...captions.map((c) => new Option(c.auto ? `${c.label} (${c.language})` : c.label, c.vssId)));
   subsSelect.hidden = captions.length === 0;
   subsBtn.hidden = captions.length === 0;
+  if (subStyleRow) subStyleRow.hidden = captions.length === 0;
 }
 function selectSubtitles(captions) {
   removeSubtitles();
@@ -4362,6 +4386,7 @@ async function load(link) {
   applyLoop();
   qualitySelect.replaceChildren();
   qualitySelect.disabled = true;
+  updateQualityBadge("");
   trackSelect.hidden = true;
   showStep("Ouverture de la session YouTube\u2026");
   let info;
@@ -4546,6 +4571,7 @@ async function changeFormats(quality, audio) {
   const previous = { quality: p.quality, audio: p.audio };
   p.quality = quality;
   p.audio = audio;
+  updateQualityBadge(pictureLabel(quality));
   endWait(p);
   p.busy++;
   clearError();
@@ -4627,16 +4653,18 @@ function openSettings() {
   const wasOpen = !settingsPanel.hidden;
   settingsPanel.hidden = wasOpen;
   if (wasOpen) return;
-  showSettingsPage("main");
+  showSettingsPage("main", false);
   syncSettingsLabels();
 }
 function closeSettings() {
   settingsPanel.hidden = true;
 }
-function showSettingsPage(page) {
+function showSettingsPage(page, slide = true) {
   currentSettingsPage = page;
   for (const p of settingsPanel.querySelectorAll(".settings-page")) {
     p.hidden = p.id !== `settings-${page}`;
+    p.classList.remove("slide-in-left", "slide-in-right");
+    if (slide && !p.hidden) p.classList.add(page === "main" ? "slide-in-left" : "slide-in-right");
   }
 }
 function syncSettingsLabels() {
@@ -4649,6 +4677,7 @@ function syncSettingsLabels() {
   sl.textContent = spd === 1 ? "Normal" : `${spd}\xD7`;
   const subsRow = settingsPanel.querySelector('[data-page="subs"]');
   subsRow.hidden = subsSelect.hidden;
+  if (subStyleRow) subStyleRow.hidden = subsSelect.hidden;
   const subLabel = el("settings-subs-label");
   subLabel.textContent = subsSelect.value ? subsSelect.options[subsSelect.selectedIndex]?.text ?? "" : "D\xE9sactiv\xE9";
   const trackRow = settingsPanel.querySelector('[data-page="track"]');
@@ -4912,6 +4941,14 @@ video.addEventListener("waiting", () => {
 video.addEventListener("pause", () => {
   if (current) endWait(current);
 });
+video.addEventListener("waiting", () => {
+  spinner.hidden = false;
+});
+for (const type of ["playing", "seeked", "pause", "emptied"]) {
+  video.addEventListener(type, () => {
+    spinner.hidden = true;
+  });
+}
 var clickTimer = null;
 function cancelClick() {
   if (clickTimer === null) return false;
@@ -5010,6 +5047,7 @@ var ambientCtx = ambientCanvas.getContext("2d");
 ambientCanvas.width = 16;
 ambientCanvas.height = 9;
 var ambientTimer = null;
+var ambientEnabled = localStorage.getItem("sabr-ambient") !== "off";
 function paintAmbient() {
   if (video.paused || video.ended || !video.videoWidth || document.hidden) return;
   ambientCtx?.drawImage(video, 0, 0, ambientCanvas.width, ambientCanvas.height);
@@ -5019,10 +5057,23 @@ function stopAmbient() {
   ambientTimer = null;
 }
 function startAmbient() {
+  if (!ambientEnabled) return;
   stopAmbient();
   paintAmbient();
   ambientTimer = setInterval(paintAmbient, 500);
 }
+function setAmbient(on) {
+  ambientEnabled = on;
+  try {
+    localStorage.setItem("sabr-ambient", on ? "on" : "off");
+  } catch {
+  }
+  ambientCanvas.style.display = on ? "" : "none";
+  if (on && !video.paused) startAmbient();
+  else stopAmbient();
+}
+setToggle(el("ambient-toggle"), ambientEnabled);
+ambientCanvas.style.display = ambientEnabled ? "" : "none";
 video.addEventListener("playing", startAmbient);
 for (const type of ["pause", "ended", "emptied"]) video.addEventListener(type, stopAmbient);
 function wakeControls() {
@@ -5037,6 +5088,8 @@ function wakeControls() {
       closeSettings();
       const ctx = document.getElementById("ctx-menu");
       if (ctx) ctx.hidden = true;
+      const tbm = document.getElementById("toolbar-menu");
+      if (tbm) tbm.hidden = true;
     }
   }, 3e3);
 }
@@ -5071,6 +5124,8 @@ function draw() {
   thumb.style.left = share(now);
   const chapter = chapterAt(now);
   if (chapterBox.textContent !== chapter) chapterBox.textContent = chapter;
+  if (chapterBar.textContent !== chapter) chapterBar.textContent = chapter;
+  chapterBar.hidden = !chapter;
   el("buffered").style.width = share(bufferedEnd() ?? 0);
   el("time").textContent = current?.info.isLive ? `EN DIRECT ${clock(now)}` : `${clock(current ? now : 0)} / ${clock(total)}`;
   seekBar.setAttribute("aria-valuemax", String(Math.round(total / 1e3)));
@@ -5173,6 +5228,7 @@ volume.addEventListener("input", () => {
   const m = activeMedia();
   m.volume = Number(volume.value);
   m.muted = m.volume === 0;
+  paintVolume();
 });
 el("fullscreen").addEventListener("click", toggleFullscreen);
 pipButton.hidden = !document.pictureInPictureEnabled;
@@ -5193,6 +5249,7 @@ for (const btn of settingsPanel.querySelectorAll(".settings-row-toggle")) {
     const toggle = btn.dataset.toggle;
     if (toggle === "audioonly") void setAudioOnly();
     else if (toggle === "loop") applyLoop();
+    else if (toggle === "ambient") setAmbient(on);
     else if (toggle === "stats") {
       statsOverlay.hidden = !on;
       updateStats();
@@ -5257,6 +5314,7 @@ document.addEventListener("keydown", (event) => {
     subsBtn.hidden ? void 0 : openSettings();
   } else if (key === "s") openSettings();
   else if (key === "t") toggleTheater();
+  else if (key === "?") shortcutsOverlay.hidden = !shortcutsOverlay.hidden;
   else if (key === "a") audioOnlyBox.click();
   else if (key === "arrowup") changeVolume(0.05);
   else if (key === "arrowdown") changeVolume(-0.05);
@@ -5283,6 +5341,9 @@ function toggleTheater() {
   labelButton(theaterButton, on ? "Mode normal" : "Mode cin\xE9ma", "t");
 }
 theaterButton.addEventListener("click", toggleTheater);
+shortcutsOverlay.querySelector(".shortcuts-close").addEventListener("click", () => {
+  shortcutsOverlay.hidden = true;
+});
 function setMini(on) {
   if (on !== playerBox.classList.contains("mini")) playerSlot.style.minHeight = on ? `${playerSlot.offsetHeight}px` : "";
   playerBox.classList.toggle("mini", on);
@@ -5340,6 +5401,7 @@ async function copyText(text) {
 }
 el("video-click").addEventListener("contextmenu", (e) => {
   e.preventDefault();
+  toolbarMenu.hidden = true;
   ctxMenu.hidden = false;
   const rect = stage.getBoundingClientRect();
   ctxMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - ctxMenu.offsetWidth))}px`;
@@ -5370,6 +5432,100 @@ ${codecs(p.audio.mimeType)}` : "Aucune vid\xE9o");
     updateStats();
   }
 });
+var toolbarMenu = el("toolbar-menu");
+var TOOLBAR_KEY = "sabr-toolbar";
+function loadToolbarConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(TOOLBAR_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+function applyToolbarConfig() {
+  const config = loadToolbarConfig();
+  for (const box of toolbarMenu.querySelectorAll("[data-toolbar-btn]")) {
+    const id = box.dataset.toolbarBtn;
+    const visible = config[id] !== false;
+    box.checked = visible;
+    const target = el(id);
+    if (visible) target.style.removeProperty("display");
+    else target.style.display = "none";
+  }
+}
+applyToolbarConfig();
+toolbarMenu.addEventListener("change", (e) => {
+  const box = e.target;
+  if (!box.dataset.toolbarBtn) return;
+  const config = loadToolbarConfig();
+  config[box.dataset.toolbarBtn] = box.checked;
+  try {
+    localStorage.setItem(TOOLBAR_KEY, JSON.stringify(config));
+  } catch {
+  }
+  applyToolbarConfig();
+});
+document.querySelector(".controls .row").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  ctxMenu.hidden = true;
+  toolbarMenu.hidden = false;
+  const rect = stage.getBoundingClientRect();
+  toolbarMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - toolbarMenu.offsetWidth))}px`;
+  toolbarMenu.style.top = `${Math.max(0, Math.min(e.clientY - rect.top, rect.height - toolbarMenu.offsetHeight))}px`;
+});
+document.addEventListener("click", (e) => {
+  if (!toolbarMenu.contains(e.target)) toolbarMenu.hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !toolbarMenu.hidden) {
+    toolbarMenu.hidden = true;
+    e.stopPropagation();
+  }
+});
+var amplifierRange = el("amplifier-range");
+var amplifierValue = el("amplifier-value");
+var amplifierLabel = el("settings-amplifier-label");
+function setAmplification(pct) {
+  ensureAudioAmplifier();
+  void audioCtx?.resume();
+  if (gainNode) gainNode.gain.value = pct / 100;
+  amplifierRange.value = String(pct);
+  amplifierValue.textContent = `${pct}%`;
+  amplifierLabel.textContent = `${pct}%`;
+  for (const btn of settingsPanel.querySelectorAll("[data-amp]")) {
+    btn.classList.toggle("active", Number(btn.dataset.amp) === pct);
+  }
+}
+amplifierRange.addEventListener("input", () => setAmplification(Number(amplifierRange.value)));
+for (const btn of settingsPanel.querySelectorAll("[data-amp]")) {
+  btn.addEventListener("click", () => setAmplification(Number(btn.dataset.amp)));
+}
+function applySubtitleStyle() {
+  const size = localStorage.getItem("sabr-sub-size") || "100%";
+  const color = localStorage.getItem("sabr-sub-color") || "#fff";
+  const bg = localStorage.getItem("sabr-sub-bg") || "rgba(0,0,0,0.75)";
+  document.getElementById("sub-style-css")?.remove();
+  const style = document.createElement("style");
+  style.id = "sub-style-css";
+  style.textContent = `video::cue { font-size: ${size}; color: ${color}; background: ${bg}; }`;
+  document.head.appendChild(style);
+  for (const btn of settingsPanel.querySelectorAll("[data-sub-size]")) btn.classList.toggle("active", btn.dataset.subSize === size);
+  for (const btn of settingsPanel.querySelectorAll("[data-sub-color]")) btn.classList.toggle("active", btn.dataset.subColor === color);
+  for (const btn of settingsPanel.querySelectorAll("[data-sub-bg]")) btn.classList.toggle("active", btn.dataset.subBg === bg);
+}
+for (const btn of settingsPanel.querySelectorAll("[data-sub-size], [data-sub-color], [data-sub-bg]")) {
+  btn.addEventListener("click", () => {
+    const { subSize, subColor, subBg } = btn.dataset;
+    try {
+      if (subSize) localStorage.setItem("sabr-sub-size", subSize);
+      if (subColor) localStorage.setItem("sabr-sub-color", subColor);
+      if (subBg) localStorage.setItem("sabr-sub-bg", subBg);
+    } catch {
+    }
+    applySubtitleStyle();
+  });
+}
+applySubtitleStyle();
 var suggestionBox = el("suggestions");
 var resultsBox = el("results");
 var searchClear = el("search-clear");

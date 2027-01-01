@@ -114,6 +114,25 @@ const speedValue = el("speed-value");
 const theaterButton = el<HTMLButtonElement>("theater");
 const miniClose = el<HTMLButtonElement>("mini-close");
 const ctxMenu = el("ctx-menu");
+const spinner = el("spinner");
+const qualityBadge = el("quality-badge");
+const chapterBar = el("chapter-bar");
+const shortcutsOverlay = el("shortcuts-overlay");
+const subStyleRow = document.querySelector<HTMLElement>('[data-page="sub-style"]');
+
+// Audio amplifier: once the element is routed through Web Audio it stays there, so nothing is created before it is asked for.
+let audioCtx: AudioContext | null = null;
+let gainNode: GainNode | null = null;
+let sourceNode: MediaElementAudioSourceNode | null = null;
+
+function ensureAudioAmplifier(): void {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+  gainNode = audioCtx.createGain();
+  sourceNode = audioCtx.createMediaElementSource(video);
+  sourceNode.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+}
 
 // Native <audio> element for iOS background playback: HLS played natively bypasses the MSE suspension.
 const nativeAudio = document.createElement("audio");
@@ -191,6 +210,13 @@ function failure(message: string, error: unknown): void {
 
 // ---- formats
 
+function updateQualityBadge(label: string): void {
+  const height = Number(/(\d+)p/.exec(label)?.[1] ?? 0);
+  const badge = height >= 2160 ? "4K" : height >= 1440 ? "QHD" : height >= 720 ? "HD" : "";
+  qualityBadge.textContent = badge;
+  qualityBadge.hidden = !badge;
+}
+
 function codecName(mime: string): string {
   if (mime.includes("avc1")) return "H.264";
   if (mime.includes("av01")) return "AV1";
@@ -257,6 +283,7 @@ function pickAudio(info: VideoInfo): AudioFormat | undefined {
 function fillMenus(p: Playback): void {
   qualitySelect.replaceChildren(...p.qualities.map((f) => new Option(`${f.qualityLabel || `${f.height}p`} (${codecName(f.mimeType)})`, String(f.itag))));
   qualitySelect.value = String(p.quality.itag);
+  updateQualityBadge(pictureLabel(p.quality));
   qualitySelect.disabled = p.qualities.length < 2 || isOn(audioOnlyBox);
   const tracks = new Map<string, AudioFormat>();
   const codec = codecName(p.audio.mimeType);
@@ -283,6 +310,7 @@ function fillSubtitles(captions: CaptionTrack[]): void {
   subsSelect.replaceChildren(new Option("Désactivé", ""), ...captions.map((c) => new Option(c.auto ? `${c.label} (${c.language})` : c.label, c.vssId)));
   subsSelect.hidden = captions.length === 0;
   subsBtn.hidden = captions.length === 0;
+  if (subStyleRow) subStyleRow.hidden = captions.length === 0;
 }
 
 function selectSubtitles(captions: CaptionTrack[]): void {
@@ -419,6 +447,7 @@ async function load(link: string): Promise<void> {
   applyLoop();
   qualitySelect.replaceChildren();
   qualitySelect.disabled = true;
+  updateQualityBadge("");
   trackSelect.hidden = true;
   showStep("Ouverture de la session YouTube…");
 
@@ -593,6 +622,7 @@ async function changeFormats(quality: VideoFormat, audio: AudioFormat): Promise<
   const previous = { quality: p.quality, audio: p.audio };
   p.quality = quality;
   p.audio = audio;
+  updateQualityBadge(pictureLabel(quality));
   endWait(p);
   p.busy++;
   clearError();
@@ -683,7 +713,7 @@ function openSettings(): void {
   const wasOpen = !settingsPanel.hidden;
   settingsPanel.hidden = wasOpen;
   if (wasOpen) return;
-  showSettingsPage("main");
+  showSettingsPage("main", false);
   syncSettingsLabels();
 }
 
@@ -691,10 +721,13 @@ function closeSettings(): void {
   settingsPanel.hidden = true;
 }
 
-function showSettingsPage(page: string): void {
+// Only the incoming page slides: the outgoing one is hidden at once, so there is nothing to wait for.
+function showSettingsPage(page: string, slide = true): void {
   currentSettingsPage = page;
   for (const p of settingsPanel.querySelectorAll<HTMLElement>(".settings-page")) {
     p.hidden = p.id !== `settings-${page}`;
+    p.classList.remove("slide-in-left", "slide-in-right");
+    if (slide && !p.hidden) p.classList.add(page === "main" ? "slide-in-left" : "slide-in-right");
   }
 }
 
@@ -708,6 +741,7 @@ function syncSettingsLabels(): void {
   sl.textContent = spd === 1 ? "Normal" : `${spd}×`;
   const subsRow = settingsPanel.querySelector('[data-page="subs"]') as HTMLElement;
   subsRow.hidden = subsSelect.hidden;
+  if (subStyleRow) subStyleRow.hidden = subsSelect.hidden;
   const subLabel = el("settings-subs-label");
   subLabel.textContent = subsSelect.value ? subsSelect.options[subsSelect.selectedIndex]?.text ?? "" : "Désactivé";
   const trackRow = settingsPanel.querySelector('[data-page="track"]') as HTMLElement;
@@ -989,6 +1023,11 @@ video.addEventListener("waiting", () => {
   p.waitSince = performance.now();
 });
 video.addEventListener("pause", () => { if (current) endWait(current); });
+// The spinner is what the viewer sees, measured or not: "pause" and "emptied" keep it from outliving its wait.
+video.addEventListener("waiting", () => { spinner.hidden = false; });
+for (const type of ["playing", "seeked", "pause", "emptied"]) {
+  video.addEventListener(type, () => { spinner.hidden = true; });
+}
 // A double click is for full screen: a single one waits to be sure no second one follows.
 let clickTimer: ReturnType<typeof setTimeout> | null = null;
 function cancelClick(): boolean {
@@ -1096,6 +1135,7 @@ const ambientCtx = ambientCanvas.getContext("2d");
 ambientCanvas.width = 16;
 ambientCanvas.height = 9;
 let ambientTimer: ReturnType<typeof setInterval> | null = null;
+let ambientEnabled = localStorage.getItem("sabr-ambient") !== "off";
 
 function paintAmbient(): void {
   if (video.paused || video.ended || !video.videoWidth || document.hidden) return;
@@ -1108,11 +1148,22 @@ function stopAmbient(): void {
 }
 
 function startAmbient(): void {
+  if (!ambientEnabled) return;
   stopAmbient();
   paintAmbient();
   ambientTimer = setInterval(paintAmbient, 500);
 }
 
+function setAmbient(on: boolean): void {
+  ambientEnabled = on;
+  try { localStorage.setItem("sabr-ambient", on ? "on" : "off"); } catch { /* quota */ }
+  ambientCanvas.style.display = on ? "" : "none";
+  if (on && !video.paused) startAmbient();
+  else stopAmbient();
+}
+
+setToggle(el("ambient-toggle"), ambientEnabled);
+ambientCanvas.style.display = ambientEnabled ? "" : "none";
 video.addEventListener("playing", startAmbient);
 for (const type of ["pause", "ended", "emptied"]) video.addEventListener(type, stopAmbient);
 
@@ -1131,6 +1182,8 @@ function wakeControls(): void {
       closeSettings();
       const ctx = document.getElementById("ctx-menu");
       if (ctx) ctx.hidden = true;
+      const tbm = document.getElementById("toolbar-menu");
+      if (tbm) tbm.hidden = true;
     }
   }, 3000);
 }
@@ -1170,6 +1223,8 @@ function draw(): void {
   thumb.style.left = share(now);
   const chapter = chapterAt(now);
   if (chapterBox.textContent !== chapter) chapterBox.textContent = chapter;
+  if (chapterBar.textContent !== chapter) chapterBar.textContent = chapter;
+  chapterBar.hidden = !chapter;
   el("buffered").style.width = share(bufferedEnd() ?? 0);
   el("time").textContent = current?.info.isLive ? `EN DIRECT ${clock(now)}` : `${clock(current ? now : 0)} / ${clock(total)}`;
   seekBar.setAttribute("aria-valuemax", String(Math.round(total / 1000)));
@@ -1262,6 +1317,7 @@ volume.addEventListener("input", () => {
   const m = activeMedia();
   m.volume = Number(volume.value);
   m.muted = m.volume === 0;
+  paintVolume();
 });
 el("fullscreen").addEventListener("click", toggleFullscreen);
 pipButton.hidden = !document.pictureInPictureEnabled;
@@ -1284,6 +1340,7 @@ for (const btn of settingsPanel.querySelectorAll<HTMLButtonElement>(".settings-r
     const toggle = btn.dataset.toggle;
     if (toggle === "audioonly") void setAudioOnly();
     else if (toggle === "loop") applyLoop();
+    else if (toggle === "ambient") setAmbient(on);
     else if (toggle === "stats") {
       statsOverlay.hidden = !on;
       updateStats();
@@ -1349,6 +1406,7 @@ document.addEventListener("keydown", (event) => {
   }
   else if (key === "s") openSettings();
   else if (key === "t") toggleTheater();
+  else if (key === "?") shortcutsOverlay.hidden = !shortcutsOverlay.hidden;
   else if (key === "a") audioOnlyBox.click();
   else if (key === "arrowup") changeVolume(0.05);
   else if (key === "arrowdown") changeVolume(-0.05);
@@ -1382,6 +1440,7 @@ function toggleTheater(): void {
   labelButton(theaterButton, on ? "Mode normal" : "Mode cinéma", "t");
 }
 theaterButton.addEventListener("click", toggleTheater);
+shortcutsOverlay.querySelector(".shortcuts-close")!.addEventListener("click", () => { shortcutsOverlay.hidden = true; });
 
 function setMini(on: boolean): void {
   // The slot keeps the height the player leaves, so the page does not jump.
@@ -1442,6 +1501,7 @@ async function copyText(text: string): Promise<void> {
 
 el("video-click").addEventListener("contextmenu", (e) => {
   e.preventDefault();
+  toolbarMenu.hidden = true;
   ctxMenu.hidden = false;
   const rect = stage.getBoundingClientRect();
   // Kept inside the picture: the player clips what overflows it.
@@ -1468,6 +1528,116 @@ ctxMenu.addEventListener("click", (e) => {
     updateStats();
   }
 });
+
+// ---- toolbar menu: a right click on the button row chooses which buttons it shows
+
+const toolbarMenu = el("toolbar-menu");
+const TOOLBAR_KEY = "sabr-toolbar";
+
+// Only the choices made are stored: a button without one is shown.
+type ToolbarConfig = Record<string, boolean>;
+function loadToolbarConfig(): ToolbarConfig {
+  try { return JSON.parse(localStorage.getItem(TOOLBAR_KEY) || "{}"); } catch { return {}; }
+}
+
+function applyToolbarConfig(): void {
+  const config = loadToolbarConfig();
+  for (const box of toolbarMenu.querySelectorAll<HTMLInputElement>("[data-toolbar-btn]")) {
+    const id = box.dataset.toolbarBtn!;
+    const visible = config[id] !== false;
+    box.checked = visible;
+    // An inline style, apart from "hidden": a button with nothing to offer stays hidden when chosen.
+    const target = el(id);
+    if (visible) target.style.removeProperty("display");
+    else target.style.display = "none";
+  }
+}
+applyToolbarConfig();
+
+toolbarMenu.addEventListener("change", (e) => {
+  const box = e.target as HTMLInputElement;
+  if (!box.dataset.toolbarBtn) return;
+  const config = loadToolbarConfig();
+  config[box.dataset.toolbarBtn] = box.checked;
+  try { localStorage.setItem(TOOLBAR_KEY, JSON.stringify(config)); } catch { /* quota */ }
+  applyToolbarConfig();
+});
+
+document.querySelector<HTMLElement>(".controls .row")!.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  ctxMenu.hidden = true;
+  toolbarMenu.hidden = false;
+  const rect = stage.getBoundingClientRect();
+  toolbarMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - toolbarMenu.offsetWidth))}px`;
+  toolbarMenu.style.top = `${Math.max(0, Math.min(e.clientY - rect.top, rect.height - toolbarMenu.offsetHeight))}px`;
+});
+
+document.addEventListener("click", (e) => {
+  if (!toolbarMenu.contains(e.target as Node)) toolbarMenu.hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !toolbarMenu.hidden) {
+    toolbarMenu.hidden = true;
+    e.stopPropagation();
+  }
+});
+
+// ---- audio amplifier
+
+const amplifierRange = el<HTMLInputElement>("amplifier-range");
+const amplifierValue = el("amplifier-value");
+const amplifierLabel = el("settings-amplifier-label");
+
+// Only called from a click or a drag: the audio context needs a user gesture to start.
+function setAmplification(pct: number): void {
+  ensureAudioAmplifier();
+  void audioCtx?.resume();
+  if (gainNode) gainNode.gain.value = pct / 100;
+  amplifierRange.value = String(pct);
+  amplifierValue.textContent = `${pct}%`;
+  amplifierLabel.textContent = `${pct}%`;
+  for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-amp]")) {
+    btn.classList.toggle("active", Number(btn.dataset.amp) === pct);
+  }
+}
+
+amplifierRange.addEventListener("input", () => setAmplification(Number(amplifierRange.value)));
+for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-amp]")) {
+  btn.addEventListener("click", () => setAmplification(Number(btn.dataset.amp)));
+}
+
+// ---- subtitle style
+
+// Applies the stored choices and marks them in the panel.
+function applySubtitleStyle(): void {
+  const size = localStorage.getItem("sabr-sub-size") || "100%";
+  const color = localStorage.getItem("sabr-sub-color") || "#fff";
+  const bg = localStorage.getItem("sabr-sub-bg") || "rgba(0,0,0,0.75)";
+
+  document.getElementById("sub-style-css")?.remove();
+  const style = document.createElement("style");
+  style.id = "sub-style-css";
+  style.textContent = `video::cue { font-size: ${size}; color: ${color}; background: ${bg}; }`;
+  document.head.appendChild(style);
+
+  for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-sub-size]")) btn.classList.toggle("active", btn.dataset.subSize === size);
+  for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-sub-color]")) btn.classList.toggle("active", btn.dataset.subColor === color);
+  for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-sub-bg]")) btn.classList.toggle("active", btn.dataset.subBg === bg);
+}
+
+for (const btn of settingsPanel.querySelectorAll<HTMLElement>("[data-sub-size], [data-sub-color], [data-sub-bg]")) {
+  btn.addEventListener("click", () => {
+    const { subSize, subColor, subBg } = btn.dataset;
+    try {
+      if (subSize) localStorage.setItem("sabr-sub-size", subSize);
+      if (subColor) localStorage.setItem("sabr-sub-color", subColor);
+      if (subBg) localStorage.setItem("sabr-sub-bg", subBg);
+    } catch { /* quota */ }
+    applySubtitleStyle();
+  });
+}
+applySubtitleStyle();
 
 // ---- search
 
