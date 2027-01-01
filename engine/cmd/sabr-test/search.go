@@ -205,9 +205,6 @@ func searchYouTube(ctx context.Context, query, token string) (searchResponse, er
 		return searchResponse{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if bearer := accessToken(); bearer != "" {
-		req.Header.Set("Authorization", "Bearer "+bearer)
-	}
 	answer, err := fetchYouTube(req)
 	if err != nil {
 		return searchResponse{}, err
