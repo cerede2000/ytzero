@@ -12,22 +12,31 @@
 <body>
 <header>
   <h1>Banc d'essai SABR</h1>
+  <button id="auth-btn" type="button" class="auth-btn" hidden>Se connecter</button>
   <span id="pill" class="pill" role="status">Indisponible</span>
 </header>
 <main>
   <div id="acceptance" class="banner" role="status" hidden></div>
   <form id="form" autocomplete="off">
-    <input id="link" type="text" placeholder="Collez un lien YouTube" aria-label="Lien YouTube" spellcheck="false" autofocus>
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input id="link" type="text" placeholder="Rechercher ou coller un lien YouTube" aria-label="Recherche YouTube" spellcheck="false" autofocus>
+      <button id="search-clear" type="button" class="search-clear" hidden aria-label="Effacer">&times;</button>
+      <div id="suggestions" class="suggestions" hidden></div>
+    </div>
     <button type="submit" class="primary">Lire</button>
   </form>
+  <div id="results" class="results" hidden></div>
   <div id="error" class="error" role="alert" hidden></div>
 
   <section id="player" class="player" aria-label="Lecteur vidéo">
     <div id="stage" class="stage">
       <video id="video" playsinline></video>
+      <div id="video-click" class="video-click"></div>
       <img id="poster" class="poster" alt="" hidden>
       <div id="step" class="step" role="status" hidden></div>
       <button id="bigplay" type="button" class="bigplay" aria-label="Lire la vidéo" hidden>&#9654;</button>
+      <div id="bezel" class="bezel" hidden></div>
       <div class="controls">
         <div id="seek" class="seek" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
           <div class="track"><div id="buffered" class="buffered"></div><div id="played" class="played"></div><div id="marks"></div></div>
@@ -35,30 +44,72 @@
           <div id="tip" class="tip" hidden></div>
         </div>
         <div class="row">
-          <button id="play" type="button" aria-label="Lecture">&#9654;</button>
+          <button id="play" type="button" class="icon-btn" aria-label="Lecture">
+            <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="next-btn" type="button" class="icon-btn" aria-label="Suivant" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2-8.14L11.03 12 8 14.14V9.86zM16 6h2v12h-2z"/></svg>
+          </button>
           <span id="time" class="time">0:00 / 0:00</span>
-          <button id="mute" type="button" aria-label="Couper le son">Son</button>
+          <button id="mute" type="button" class="icon-btn" aria-label="Couper le son">
+            <svg id="vol-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z"/></svg>
+          </button>
           <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
           <span class="spacer"></span>
-          <select id="quality" aria-label="Qualité vidéo" disabled></select>
-          <select id="subs" aria-label="Sous-titres" hidden></select>
-          <select id="speed" aria-label="Vitesse de lecture">
-            <option value="0.25">0.25</option>
-            <option value="0.5">0.5</option>
-            <option value="0.75">0.75</option>
-            <option value="1" selected>Normal</option>
-            <option value="1.25">1.25</option>
-            <option value="1.5">1.5</option>
-            <option value="1.75">1.75</option>
-            <option value="2">2</option>
-          </select>
-          <select id="track" aria-label="Piste audio" hidden></select>
-          <label class="check"><input id="audioonly" type="checkbox"> Audio seul</label>
-          <label class="check"><input id="loop" type="checkbox"> Boucle</label>
-          <button id="pip" type="button" aria-label="Image dans l'image">PiP</button>
-          <button id="fullscreen" type="button" aria-label="Plein écran">Plein écran</button>
+          <button id="subs-btn" type="button" class="icon-btn" aria-label="Sous-titres" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 14H4V6h16v12zM6 10h2v2H6v-2zm0 4h8v2H6v-2zm10 0h2v2h-2v-2zm-6-4h8v2h-8v-2z"/></svg>
+          </button>
+          <button id="settings-btn" type="button" class="icon-btn" aria-label="Paramètres">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.48.41l-.36 2.54a7.04 7.04 0 00-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32a.49.49 0 00.59.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7.04 7.04 0 001.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg>
+          </button>
+          <button id="pip" type="button" class="icon-btn" aria-label="Image dans l'image">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-8v6h8v-6zm4 8V4.98A2 2 0 0021 3H3a2 2 0 00-2 2v14a2 2 0 002 2h18a2 2 0 002-2zm-2 .02H3V4.97h18v14.05z"/></svg>
+          </button>
+          <button id="fullscreen" type="button" class="icon-btn" aria-label="Plein écran">
+            <svg id="fs-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+          </button>
         </div>
       </div>
+      <!-- Settings panel: slides up from controls -->
+      <div id="settings-panel" class="settings-panel" hidden>
+        <div id="settings-main" class="settings-page">
+          <button type="button" class="settings-row" data-page="quality"><span>Qualité</span><span id="settings-quality-label" class="settings-value"></span></button>
+          <button type="button" class="settings-row" data-page="speed"><span>Vitesse</span><span id="settings-speed-label" class="settings-value">Normal</span></button>
+          <button type="button" class="settings-row" data-page="subs" hidden><span>Sous-titres</span><span id="settings-subs-label" class="settings-value">Désactivé</span></button>
+          <button type="button" class="settings-row" data-page="track" hidden><span>Piste audio</span><span id="settings-track-label" class="settings-value"></span></button>
+          <div class="settings-toggle"><label><input id="audioonly" type="checkbox"><span>Audio seul</span></label></div>
+          <div class="settings-toggle"><label><input id="loop" type="checkbox"><span>Boucle</span></label></div>
+        </div>
+        <div id="settings-quality" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Qualité</button>
+          <div id="quality-options" class="settings-options"></div>
+        </div>
+        <div id="settings-speed" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Vitesse</button>
+          <div class="settings-speed-slider">
+            <input id="speed-range" type="range" min="0.25" max="2" step="0.05" value="1" aria-label="Vitesse">
+            <span id="speed-value">1×</span>
+          </div>
+          <div id="speed-presets" class="settings-options"></div>
+        </div>
+        <div id="settings-subs" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Sous-titres</button>
+          <div id="subs-options" class="settings-options"></div>
+        </div>
+        <div id="settings-track" class="settings-page" hidden>
+          <button type="button" class="settings-back">← Piste audio</button>
+          <div id="track-options" class="settings-options"></div>
+        </div>
+      </div>
+      <!-- Hidden selects kept for data binding -->
+      <select id="quality" aria-hidden="true" hidden disabled></select>
+      <select id="subs" aria-hidden="true" hidden></select>
+      <select id="speed" aria-hidden="true" hidden>
+        <option value="0.25">0.25</option><option value="0.5">0.5</option><option value="0.75">0.75</option>
+        <option value="1" selected>Normal</option><option value="1.25">1.25</option><option value="1.5">1.5</option>
+        <option value="1.75">1.75</option><option value="2">2</option>
+      </select>
+      <select id="track" aria-hidden="true" hidden></select>
     </div>
   </section>
   <div class="meta"><h2 id="title"></h2><p id="chapter"></p><p id="author"></p></div>
@@ -75,6 +126,17 @@
   <button id="copy" type="button">Copier le rapport</button>
   <span id="copied" role="status"></span>
   <textarea id="report" rows="8" aria-label="Rapport à copier" readonly hidden></textarea>
+
+  <dialog id="auth-dialog" class="auth-dialog">
+    <h2>Connexion YouTube (TV)</h2>
+    <p id="auth-step">Chargement…</p>
+    <p id="auth-code" class="auth-code" hidden></p>
+    <p id="auth-link" hidden>Ouvrez <a id="auth-url" href="" target="_blank" rel="noopener"></a> et saisissez le code ci-dessus</p>
+    <p id="auth-info" class="auth-info" hidden></p>
+    <div class="auth-actions">
+      <button id="auth-cancel" type="button">Annuler</button>
+    </div>
+  </dialog>
 </main>
 </body>
 </html>

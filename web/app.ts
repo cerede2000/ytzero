@@ -92,6 +92,12 @@ const pipButton = el<HTMLButtonElement>("pip");
 const marks = el("marks");
 const thumb = el("thumb");
 const chapterBox = el("chapter");
+const bezel = el("bezel");
+const settingsPanel = el("settings-panel");
+const settingsBtn = el<HTMLButtonElement>("settings-btn");
+const subsBtn = el<HTMLButtonElement>("subs-btn");
+const speedRange = el<HTMLInputElement>("speed-range");
+const speedValue = el("speed-value");
 
 // Native <audio> element for iOS background playback: HLS played natively bypasses the MSE suspension.
 const nativeAudio = document.createElement("audio");
@@ -246,6 +252,7 @@ function removeSubtitles(): void {
 function fillSubtitles(captions: CaptionTrack[]): void {
   subsSelect.replaceChildren(new Option("Désactivé", ""), ...captions.map((c) => new Option(c.auto ? `${c.label} (${c.language})` : c.label, c.vssId)));
   subsSelect.hidden = captions.length === 0;
+  subsBtn.hidden = captions.length === 0;
 }
 
 function selectSubtitles(captions: CaptionTrack[]): void {
@@ -487,13 +494,18 @@ function block(p: Playback): void {
 function togglePlay(): void {
   const p = current;
   if (!p) return;
+  closeSettings();
   if (nativeAudioActive) {
-    if (nativeAudio.paused) nativeAudio.play();
+    const wasPaused = nativeAudio.paused;
+    if (wasPaused) nativeAudio.play();
     else nativeAudio.pause();
+    showBezel(wasPaused ? BEZEL_PLAY : BEZEL_PAUSE);
     return;
   }
-  if (video.paused) void startPlaying(p);
+  const wasPaused = video.paused;
+  if (wasPaused) void startPlaying(p);
   else p.engine.pause();
+  showBezel(wasPaused ? BEZEL_PLAY : BEZEL_PAUSE);
 }
 
 // ---- seek and switches
@@ -609,6 +621,189 @@ function clearMediaSession(): void {
   }
 }
 
+// ---- bezel: brief central icon on play/pause/seek actions
+
+let bezelTimer: ReturnType<typeof setTimeout> | undefined;
+function showBezel(svgPath: string): void {
+  clearTimeout(bezelTimer);
+  bezel.hidden = false;
+  bezel.classList.remove("show");
+  bezel.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${svgPath}"/></svg>`;
+  void bezel.offsetWidth;
+  bezel.classList.add("show");
+  bezelTimer = setTimeout(() => { bezel.hidden = true; bezel.classList.remove("show"); }, 500);
+}
+
+const BEZEL_PLAY = "M8 5v14l11-7z";
+const BEZEL_PAUSE = "M6 19h4V5H6v14zm8-14v14h4V5h-4z";
+const BEZEL_FWD = "M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z";
+const BEZEL_REW = "M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z";
+const BEZEL_MUTE = "M16.5 12A4.5 4.5 0 0014 8.5v2.09l2.42 2.42c.03-.17.08-.34.08-.51zM19 12a7 7 0 01-.57 2.8l1.5 1.5A9 9 0 0021 12a9 9 0 00-7-8.77v2.06A7 7 0 0119 12zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z";
+const BEZEL_VOL = "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z";
+
+// ---- settings panel
+
+let currentSettingsPage = "main";
+
+function openSettings(): void {
+  const wasOpen = !settingsPanel.hidden;
+  settingsPanel.hidden = wasOpen;
+  if (wasOpen) return;
+  showSettingsPage("main");
+  syncSettingsLabels();
+}
+
+function closeSettings(): void {
+  settingsPanel.hidden = true;
+}
+
+function showSettingsPage(page: string): void {
+  currentSettingsPage = page;
+  for (const p of settingsPanel.querySelectorAll<HTMLElement>(".settings-page")) {
+    p.hidden = p.id !== `settings-${page}`;
+  }
+}
+
+function syncSettingsLabels(): void {
+  const p = current;
+  const ql = el("settings-quality-label");
+  ql.textContent = p ? (p.quality.qualityLabel || `${p.quality.height}p`) : "—";
+  const sl = el("settings-speed-label");
+  const spd = Number(speedSelect.value);
+  sl.textContent = spd === 1 ? "Normal" : `${spd}×`;
+  const subsRow = settingsPanel.querySelector('[data-page="subs"]') as HTMLElement;
+  subsRow.hidden = subsSelect.hidden;
+  const subLabel = el("settings-subs-label");
+  subLabel.textContent = subsSelect.value ? subsSelect.options[subsSelect.selectedIndex]?.text ?? "" : "Désactivé";
+  const trackRow = settingsPanel.querySelector('[data-page="track"]') as HTMLElement;
+  trackRow.hidden = trackSelect.hidden;
+  if (!trackSelect.hidden) {
+    el("settings-track-label").textContent = trackSelect.options[trackSelect.selectedIndex]?.text ?? "";
+  }
+}
+
+function fillSettingsQuality(): void {
+  const p = current;
+  if (!p) return;
+  const box = el("quality-options");
+  box.replaceChildren(...p.qualities.map((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `settings-option${f.itag === p.quality.itag ? " active" : ""}`;
+    btn.textContent = `${f.qualityLabel || `${f.height}p`} (${codecName(f.mimeType)})`;
+    btn.addEventListener("click", () => {
+      qualitySelect.value = String(f.itag);
+      qualitySelect.dispatchEvent(new Event("change"));
+      showSettingsPage("main");
+      syncSettingsLabels();
+    });
+    return btn;
+  }));
+}
+
+function fillSettingsSpeed(): void {
+  const presets = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const box = el("speed-presets");
+  const cur = Number(speedSelect.value);
+  box.replaceChildren(...presets.map((s) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `settings-option${s === cur ? " active" : ""}`;
+    btn.textContent = s === 1 ? "Normal" : `${s}×`;
+    btn.addEventListener("click", () => {
+      speedSelect.value = String(s);
+      speedRange.value = String(s);
+      speedValue.textContent = s === 1 ? "1×" : `${s}×`;
+      applySpeed();
+      syncSettingsLabels();
+      fillSettingsSpeed();
+    });
+    return btn;
+  }));
+  speedRange.value = String(cur);
+  speedValue.textContent = cur === 1 ? "1×" : `${cur}×`;
+}
+
+function fillSettingsSubs(): void {
+  const captions = current?.info.captions ?? [];
+  const box = el("subs-options");
+  const items: HTMLElement[] = [];
+  const offBtn = document.createElement("button");
+  offBtn.type = "button";
+  offBtn.className = `settings-option${!subsSelect.value ? " active" : ""}`;
+  offBtn.textContent = "Désactivé";
+  offBtn.addEventListener("click", () => {
+    subsSelect.value = "";
+    selectSubtitles(captions);
+    showSettingsPage("main");
+    syncSettingsLabels();
+  });
+  items.push(offBtn);
+  for (const c of captions) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `settings-option${c.vssId === subsSelect.value ? " active" : ""}`;
+    btn.textContent = c.auto ? `${c.label} (${c.language})` : c.label;
+    btn.addEventListener("click", () => {
+      subsSelect.value = c.vssId;
+      selectSubtitles(captions);
+      showSettingsPage("main");
+      syncSettingsLabels();
+    });
+    items.push(btn);
+  }
+  box.replaceChildren(...items);
+}
+
+function fillSettingsTrack(): void {
+  const p = current;
+  if (!p) return;
+  const all = supportedAudio(p.info);
+  const codec = codecName(p.audio.mimeType);
+  const tracks = new Map<string, AudioFormat>();
+  for (const f of [...all.filter((a) => codecName(a.mimeType) === codec), ...all]) {
+    if (f.trackId !== null && !tracks.has(f.trackId)) tracks.set(f.trackId, f);
+  }
+  const box = el("track-options");
+  box.replaceChildren(...[...tracks.values()].map((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `settings-option${f.trackId === p.audio.trackId ? " active" : ""}`;
+    btn.textContent = f.trackName || (f.trackId ?? "");
+    btn.addEventListener("click", () => {
+      trackSelect.value = f.trackId ?? "";
+      trackSelect.dispatchEvent(new Event("change"));
+      showSettingsPage("main");
+      syncSettingsLabels();
+    });
+    return btn;
+  }));
+}
+
+// Settings panel: page navigation
+for (const row of settingsPanel.querySelectorAll<HTMLElement>(".settings-row[data-page]")) {
+  row.addEventListener("click", () => {
+    const page = row.dataset.page!;
+    showSettingsPage(page);
+    if (page === "quality") fillSettingsQuality();
+    else if (page === "speed") fillSettingsSpeed();
+    else if (page === "subs") fillSettingsSubs();
+    else if (page === "track") fillSettingsTrack();
+  });
+}
+for (const back of settingsPanel.querySelectorAll<HTMLElement>(".settings-back")) {
+  back.addEventListener("click", () => { showSettingsPage("main"); syncSettingsLabels(); });
+}
+settingsBtn.addEventListener("click", openSettings);
+
+speedRange.addEventListener("input", () => {
+  const v = Number(speedRange.value);
+  const rounded = Math.round(v * 20) / 20;
+  speedSelect.value = String(rounded);
+  speedValue.textContent = rounded === 1 ? "1×" : `${rounded}×`;
+  applySpeed();
+});
+
 function showAudioBadge(show: boolean): void {
   if (show && !audioModeBadge) {
     audioModeBadge = document.createElement("div");
@@ -720,7 +915,7 @@ video.addEventListener("waiting", () => {
   p.waitSince = performance.now();
 });
 video.addEventListener("pause", () => { if (current) endWait(current); });
-video.addEventListener("click", togglePlay);
+el("video-click").addEventListener("click", () => { closeSettings(); togglePlay(); });
 video.addEventListener("timeupdate", () => {
   if (!video.seeking) {
     playedMs = video.currentTime * 1000;
@@ -734,16 +929,28 @@ video.addEventListener("seeking", () => {
   playedMs = 0;
   void seek(0);
 });
+const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+const VOL_SVG = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z"/>';
+const MUTE_SVG = '<path d="M16.5 12A4.5 4.5 0 0014 8.5v2.09l2.42 2.42c.03-.17.08-.34.08-.51zM19 12a7 7 0 01-.57 2.8l1.5 1.5A9 9 0 0021 12a9 9 0 00-7-8.77v2.06A7 7 0 0119 12zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+
+function updatePlayIcon(): void {
+  const icon = el("play-icon");
+  icon.innerHTML = video.paused ? PLAY_SVG : PAUSE_SVG;
+  playButton.setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
+}
+function updateVolIcon(): void {
+  const icon = el("vol-icon");
+  icon.innerHTML = video.muted ? MUTE_SVG : VOL_SVG;
+  muteButton.setAttribute("aria-label", video.muted ? "Remettre le son" : "Couper le son");
+}
+
 for (const type of ["play", "pause", "emptied"]) {
-  video.addEventListener(type, () => {
-    playButton.textContent = video.paused ? "▶" : "❚❚";
-    playButton.setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
-  });
+  video.addEventListener(type, updatePlayIcon);
 }
 video.addEventListener("volumechange", () => {
   volume.value = String(video.muted ? 0 : video.volume);
-  muteButton.textContent = video.muted ? "Muet" : "Son";
-  muteButton.setAttribute("aria-label", video.muted ? "Remettre le son" : "Couper le son");
+  updateVolIcon();
 });
 
 // Mirror native audio events to the same UI when active.
@@ -751,17 +958,17 @@ nativeAudio.addEventListener("playing", () => {
   if (!nativeAudioActive || !current) return;
   bigPlay.hidden = true;
   showStep(null);
-  playButton.textContent = "❚❚";
+  el("play-icon").innerHTML = PAUSE_SVG;
   playButton.setAttribute("aria-label", "Pause");
 });
 nativeAudio.addEventListener("pause", () => {
   if (!nativeAudioActive) return;
-  playButton.textContent = "▶";
+  el("play-icon").innerHTML = PLAY_SVG;
   playButton.setAttribute("aria-label", "Lecture");
 });
 nativeAudio.addEventListener("ended", () => {
   if (!nativeAudioActive) return;
-  playButton.textContent = "▶";
+  el("play-icon").innerHTML = PLAY_SVG;
   playButton.setAttribute("aria-label", "Lecture");
 });
 nativeAudio.addEventListener("timeupdate", () => {
@@ -770,7 +977,7 @@ nativeAudio.addEventListener("timeupdate", () => {
 nativeAudio.addEventListener("volumechange", () => {
   if (!nativeAudioActive) return;
   volume.value = String(nativeAudio.muted ? 0 : nativeAudio.volume);
-  muteButton.textContent = nativeAudio.muted ? "Muet" : "Son";
+  el("vol-icon").innerHTML = nativeAudio.muted ? MUTE_SVG : VOL_SVG;
   muteButton.setAttribute("aria-label", nativeAudio.muted ? "Remettre le son" : "Couper le son");
 });
 
@@ -835,12 +1042,31 @@ function pointerMs(event: PointerEvent): number {
   return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * durationMs();
 }
 
+function sponsorCategoryAt(ms: number): string | null {
+  if (!current) return null;
+  const sec = ms / 1000;
+  for (const s of current.sponsorSegments) {
+    if (sec >= s.startTime && sec < s.endTime) {
+      const names: Record<string, string> = {
+        sponsor: "Sponsor", selfpromo: "Auto-promo", interaction: "Interaction", intro: "Intro",
+        outro: "Outro", preview: "Aperçu", music_offtopic: "Hors-sujet", filler: "Remplissage",
+      };
+      return names[s.category] ?? s.category;
+    }
+  }
+  return null;
+}
+
 function showTip(ms: number): void {
   const box = seekBar.getBoundingClientRect();
   const x = (ms / durationMs()) * box.width;
   tip.hidden = false;
   const chapter = chapterAt(ms);
-  tip.textContent = chapter ? `${clock(ms)} · ${chapter}` : clock(ms);
+  const sponsor = sponsorCategoryAt(ms);
+  const parts = [clock(ms)];
+  if (chapter) parts.push(chapter);
+  if (sponsor) parts.push(`[${sponsor}]`);
+  tip.textContent = parts.join(" · ");
   const half = tip.offsetWidth / 2;
   tip.style.left = `${Math.min(box.width - half, Math.max(half, x))}px`;
 }
@@ -890,7 +1116,7 @@ function toggleFullscreen(): void {
 
 playButton.addEventListener("click", togglePlay);
 bigPlay.addEventListener("click", togglePlay);
-muteButton.addEventListener("click", () => { const m = activeMedia(); m.muted = !m.muted; });
+muteButton.addEventListener("click", () => { const m = activeMedia(); m.muted = !m.muted; showBezel(m.muted ? BEZEL_MUTE : BEZEL_VOL); });
 volume.addEventListener("input", () => {
   const m = activeMedia();
   m.volume = Number(volume.value);
@@ -899,6 +1125,11 @@ volume.addEventListener("input", () => {
 el("fullscreen").addEventListener("click", toggleFullscreen);
 pipButton.hidden = !document.pictureInPictureEnabled;
 pipButton.addEventListener("click", togglePip);
+subsBtn.addEventListener("click", () => {
+  settingsPanel.hidden = false;
+  showSettingsPage("subs");
+  fillSettingsSubs();
+});
 subsSelect.addEventListener("change", () => selectSubtitles(current?.info.captions ?? []));
 speedSelect.addEventListener("change", applySpeed);
 loopBox.addEventListener("change", applyLoop);
@@ -919,40 +1150,332 @@ document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target as HTMLElement;
   if (target.closest("input, select, textarea")) return;
+  // Settings panel: Escape closes it.
+  if (event.key === "Escape" && !settingsPanel.hidden) { closeSettings(); event.preventDefault(); return; }
   const key = event.key.toLowerCase();
-  // A focused button keeps its own space.
   if (key === " " && target.closest("button, summary, pre")) return;
   if (key === " " || key === "k") togglePlay();
   else if (key === "arrowleft") {
     if (nativeAudioActive) { nativeAudio.currentTime = Math.max(0, nativeAudio.currentTime - 5); }
     else void seek((pendingSeekMs ?? video.currentTime * 1000) - 5000);
+    showBezel(BEZEL_REW);
   }
   else if (key === "arrowright") {
     if (nativeAudioActive) { nativeAudio.currentTime += 5; }
     else void seek((pendingSeekMs ?? video.currentTime * 1000) + 5000);
+    showBezel(BEZEL_FWD);
+  }
+  else if (key === "j") {
+    if (nativeAudioActive) { nativeAudio.currentTime = Math.max(0, nativeAudio.currentTime - 10); }
+    else void seek((pendingSeekMs ?? video.currentTime * 1000) - 10000);
+    showBezel(BEZEL_REW);
+  }
+  else if (key === "l") {
+    if (nativeAudioActive) { nativeAudio.currentTime += 10; }
+    else void seek((pendingSeekMs ?? video.currentTime * 1000) + 10000);
+    showBezel(BEZEL_FWD);
   }
   else if (key === "f") toggleFullscreen();
-  else if (key === "m") { const m = activeMedia(); m.muted = !m.muted; }
+  else if (key === "m") {
+    const m = activeMedia();
+    m.muted = !m.muted;
+    showBezel(m.muted ? BEZEL_MUTE : BEZEL_VOL);
+  }
   else if (key === "<") stepSpeed(-0.25);
   else if (key === ">") stepSpeed(0.25);
   else if (key === "i") togglePip();
-  else if (key === "l") {
+  else if (key === "b") {
     loopBox.checked = !loopBox.checked;
     applyLoop();
+  }
+  else if (key === "c") {
+    subsBtn.hidden ? undefined : openSettings();
+  }
+  else if (key === "s") openSettings();
+  else if (key >= "0" && key <= "9" && current && !current.info.isLive) {
+    const pct = Number(key) / 10;
+    const ms = pct * current.info.durationMs;
+    if (nativeAudioActive) nativeAudio.currentTime = ms / 1000;
+    else void seek(ms);
   }
   else return;
   event.preventDefault();
 });
 
+// ---- search
+
+type SearchItem = { videoId: string; title: string; author: string; durationText: string; viewCount: string; published: string; thumbnailUrl: string; isLive: boolean; isShort: boolean };
+type SearchResponse = { items: SearchItem[]; nextPage?: string; searchSuggestion?: string; isCorrected: boolean; query: string };
+
+const suggestionBox = el("suggestions");
+const resultsBox = el("results");
+const searchClear = el<HTMLButtonElement>("search-clear");
+let suggestAbort: AbortController | null = null;
+let suggestTimer: ReturnType<typeof setTimeout> | undefined;
+let searchAbort: AbortController | null = null;
+let activeSuggestion = -1;
+let typedQuery = "";
+
+function updateClearBtn(): void {
+  searchClear.hidden = !linkField.value;
+}
+searchClear.addEventListener("click", () => {
+  linkField.value = "";
+  updateClearBtn();
+  linkField.focus();
+  hideSuggestions();
+  resultsBox.hidden = true;
+});
+
+// Prewarm: fetch video info on hover so playback starts instantly on click (like TubeHaus).
+const prewarmed = new Set<string>();
+function prewarm(videoId: string): void {
+  if (!videoId || prewarmed.has(videoId)) return;
+  if (prewarmed.size > 200) prewarmed.clear();
+  prewarmed.add(videoId);
+  nativeFetch(`/api/video?url=${encodeURIComponent(videoId)}`).catch(() => prewarmed.delete(videoId));
+}
+
+// Search history: last 15 queries, stored in localStorage.
+const HISTORY_KEY = "sabr-search-history";
+const HISTORY_MAX = 15;
+function searchHistory(): string[] {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
+}
+function addSearchHistory(query: string): void {
+  const h = searchHistory().filter((q) => q.toLowerCase() !== query.toLowerCase());
+  h.unshift(query);
+  if (h.length > HISTORY_MAX) h.length = HISTORY_MAX;
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch { /* quota */ }
+}
+function removeSearchHistory(query: string): void {
+  const h = searchHistory().filter((q) => q !== query);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch { /* quota */ }
+}
+
+function isVideoLink(text: string): boolean {
+  if (text.includes("youtu.be") || text.includes("youtube.com")) return true;
+  // Bare 11-char base64url ID: require at least one digit or one -/_ to avoid matching common words.
+  return /^[A-Za-z0-9_-]{11}$/.test(text) && /[0-9_-]/.test(text);
+}
+
+function textElement(tag: string, className: string, text: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function hideSuggestions(): void {
+  clearTimeout(suggestTimer);
+  suggestAbort?.abort();
+  suggestionBox.hidden = true;
+  suggestionBox.replaceChildren();
+  activeSuggestion = -1;
+}
+
+function showSuggestions(list: string[], isHistory = false): void {
+  activeSuggestion = -1;
+  suggestionBox.replaceChildren(...list.slice(0, 10).map((text) => {
+    const item = document.createElement("div");
+    item.className = "suggestion-item";
+    const icon = document.createElement("span");
+    icon.className = "suggestion-icon";
+    icon.textContent = isHistory ? "\u23F1" : "\uD83D\uDD0D";
+    item.append(icon);
+    const label = document.createElement("span");
+    label.textContent = text;
+    label.style.flex = "1";
+    item.append(label);
+    if (isHistory) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "suggestion-del";
+      del.textContent = "\u00D7";
+      del.setAttribute("aria-label", "Supprimer");
+      del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeSearchHistory(text);
+        showSuggestions(searchHistory(), true);
+      });
+      item.append(del);
+    }
+    item.addEventListener("click", () => {
+      linkField.value = text;
+      updateClearBtn();
+      void search(text);
+    });
+    return item;
+  }));
+  suggestionBox.hidden = list.length === 0;
+}
+
+function moveSuggestion(step: number): void {
+  const items = [...suggestionBox.children] as HTMLElement[];
+  // One more place than there are items: the typed text itself.
+  const places = items.length + 1;
+  activeSuggestion = ((activeSuggestion + 1 + step + places) % places) - 1;
+  items.forEach((item, i) => item.classList.toggle("active", i === activeSuggestion));
+  items[activeSuggestion]?.scrollIntoView({ block: "nearest" });
+  linkField.value = items[activeSuggestion]?.textContent ?? typedQuery;
+}
+
+async function fetchSuggestions(query: string): Promise<void> {
+  suggestAbort?.abort();
+  suggestAbort = new AbortController();
+  try {
+    const response = await nativeFetch(`/api/suggestions?q=${encodeURIComponent(query)}`, { signal: suggestAbort.signal });
+    if (response.ok) showSuggestions((await response.json()) as string[]);
+  } catch {
+    // Suggestions are a comfort: nothing is said when they are missing.
+  }
+}
+
+function resultCard(item: SearchItem): HTMLElement {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "result-card";
+  const picture = document.createElement("div");
+  picture.className = "result-thumb";
+  const image = document.createElement("img");
+  image.src = item.thumbnailUrl;
+  image.alt = "";
+  image.loading = "lazy";
+  picture.append(image);
+  const length = item.isLive ? "EN DIRECT" : item.durationText;
+  if (length) picture.append(textElement("span", "duration", length));
+  const meta = textElement("div", "result-meta", "");
+  meta.append(...[item.author, item.viewCount, item.published].filter(Boolean).map((text) => textElement("span", "", text)));
+  const about = textElement("div", "result-info", "");
+  about.append(textElement("p", "result-title", item.title), meta);
+  card.append(picture, about);
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  card.addEventListener("pointerenter", () => { hoverTimer = setTimeout(() => prewarm(item.videoId), 120); });
+  card.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
+  card.addEventListener("pointerdown", () => prewarm(item.videoId), { capture: true });
+  card.addEventListener("click", () => {
+    linkField.value = item.videoId;
+    resultsBox.hidden = true;
+    playerBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    void load(item.videoId);
+  });
+  return card;
+}
+
+function correction(body: SearchResponse, suggestion: string): HTMLElement {
+  const line = textElement("p", "search-correction", body.isCorrected ? "Résultats pour " : "Essayez avec l'orthographe ");
+  const link = document.createElement("a");
+  link.href = "#";
+  link.textContent = suggestion;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    linkField.value = suggestion;
+    void search(suggestion);
+  });
+  line.append(link);
+  return line;
+}
+
+// The whole width of the grid, for what is not a card.
+function wide<T extends HTMLElement>(node: T): T {
+  node.style.gridColumn = "1 / -1";
+  return node;
+}
+
+async function search(query: string, page = ""): Promise<void> {
+  hideSuggestions();
+  searchAbort?.abort();
+  if (!page && query) addSearchHistory(query);
+  const abort = (searchAbort = new AbortController());
+  clearError();
+  if (!page) {
+    resultsBox.replaceChildren(wide(textElement("p", "search-correction", "Recherche…")));
+    resultsBox.hidden = false;
+  }
+  let body: SearchResponse;
+  try {
+    const more = page ? `&page=${encodeURIComponent(page)}` : "";
+    const response = await nativeFetch(`/api/search?q=${encodeURIComponent(query)}${more}`, { signal: abort.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    body = (await response.json()) as SearchResponse;
+  } catch (error) {
+    if (abort.signal.aborted) return;
+    if (!page) resultsBox.hidden = true;
+    showError("La recherche a échoué.", error instanceof Error ? error.message : "");
+    return;
+  }
+  if (abort.signal.aborted) return;
+  if (!page) {
+    resultsBox.replaceChildren();
+    if (body.searchSuggestion) resultsBox.append(wide(correction(body, body.searchSuggestion)));
+    if (!body.items.length) resultsBox.append(wide(textElement("p", "search-correction", "Aucun résultat.")));
+  } else resultsBox.querySelector(".load-more")?.remove();
+  resultsBox.append(...body.items.map(resultCard));
+  const next = body.nextPage;
+  if (next) {
+    const button = wide(document.createElement("button"));
+    button.type = "button";
+    button.className = "load-more";
+    button.style.justifySelf = "center";
+    button.textContent = "Plus de résultats";
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      void search(query, next).finally(() => { button.disabled = false; });
+    });
+    resultsBox.append(button);
+  }
+}
+
+linkField.addEventListener("input", () => {
+  clearTimeout(suggestTimer);
+  suggestAbort?.abort();
+  typedQuery = linkField.value;
+  updateClearBtn();
+  const query = typedQuery.trim();
+  if (!query || query.includes("youtu") || isVideoLink(query)) {
+    hideSuggestions();
+    return;
+  }
+  suggestTimer = setTimeout(() => void fetchSuggestions(query), 120);
+});
+linkField.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    // A search field would otherwise be emptied by some browsers.
+    event.preventDefault();
+    hideSuggestions();
+  } else if (!suggestionBox.hidden && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    moveSuggestion(event.key === "ArrowDown" ? 1 : -1);
+  }
+  // Enter submits the form with the selected suggestion already in the field.
+});
+linkField.addEventListener("focus", () => {
+  const query = linkField.value.trim();
+  if (!query) {
+    const history = searchHistory();
+    if (history.length) showSuggestions(history, true);
+  }
+});
+linkField.addEventListener("blur", () => setTimeout(hideSuggestions, 200));
+
 el("form").addEventListener("submit", (event) => {
   event.preventDefault();
   const value = linkField.value.trim();
-  if (value) void load(value);
+  if (!value) return;
+  if (!isVideoLink(value)) {
+    void search(value);
+    return;
+  }
+  hideSuggestions();
+  void load(value);
 });
 linkField.addEventListener("paste", () => {
   setTimeout(() => {
     const value = linkField.value.trim();
-    if (value) void load(value);
+    if (value && isVideoLink(value)) {
+      hideSuggestions();
+      void load(value);
+    }
   }, 0);
 });
 
@@ -1119,3 +1642,164 @@ setInterval(() => { void pollStatus(); void pollLogs(); }, 2000);
 void pollStatus();
 loadFromAddress();
 render();
+
+// ---- YouTube account auth (OAuth device / TV flow)
+
+const authBtn = el<HTMLButtonElement>("auth-btn");
+const authDialog = el<HTMLDialogElement>("auth-dialog");
+const authStep = el("auth-step");
+const authCode = el("auth-code");
+const authLink = el("auth-link");
+const authUrl = el<HTMLAnchorElement>("auth-url");
+const authInfo = el("auth-info");
+const authCancel = el("auth-cancel");
+let authPolling = false;
+let authPollTimer: ReturnType<typeof setTimeout> | undefined;
+
+type AuthStatus = { status: string; email?: string; channelName?: string; channelThumb?: string; expiresAt?: number };
+
+async function checkAuthStatus(): Promise<void> {
+  try {
+    const res = await nativeFetch("/api/auth/status");
+    if (!res.ok) return;
+    const data = (await res.json()) as AuthStatus;
+    authBtn.hidden = false;
+    if (data.status === "connected") {
+      authBtn.innerHTML = "";
+      if (data.channelThumb) {
+        const img = document.createElement("img");
+        img.src = data.channelThumb;
+        img.alt = "";
+        img.style.cssText = "width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:4px";
+        authBtn.append(img);
+      }
+      authBtn.append(data.channelName || data.email || "Connecté");
+      authBtn.classList.add("connected");
+    } else {
+      authBtn.textContent = "Se connecter";
+      authBtn.classList.remove("connected");
+    }
+  } catch { /* endpoint not available */ }
+}
+
+async function startAuth(): Promise<void> {
+  authStep.textContent = "Chargement…";
+  authCode.hidden = true;
+  authLink.hidden = true;
+  authInfo.hidden = true;
+  authCancel.textContent = "Annuler";
+  authDialog.showModal();
+  try {
+    const res = await nativeFetch("/api/auth/start", { method: "POST" });
+    const data = await res.json();
+    if (data.status === "connected") {
+      showAuthConnected(data);
+      return;
+    }
+    if (data.userCode) {
+      authStep.textContent = "Saisissez ce code sur YouTube :";
+      authCode.textContent = data.userCode;
+      authCode.hidden = false;
+      authUrl.href = data.verificationUrl;
+      authUrl.textContent = data.verificationUrl;
+      authLink.hidden = false;
+      authPolling = true;
+      pollAuth();
+    } else {
+      authStep.textContent = "Erreur lors du démarrage de l'authentification.";
+    }
+  } catch {
+    authStep.textContent = "Le serveur n'est pas disponible.";
+  }
+}
+
+function pollAuth(): void {
+  if (!authPolling) return;
+  authPollTimer = setTimeout(async () => {
+    try {
+      const res = await nativeFetch("/api/auth/poll");
+      const data = await res.json();
+      if (data.status === "connected") {
+        showAuthConnected(data);
+        return;
+      }
+      if (data.status === "denied") {
+        authStep.textContent = "Connexion refusée par Google.";
+        authCode.hidden = true;
+        authLink.hidden = true;
+        authPolling = false;
+        return;
+      }
+      if (data.status === "expired") {
+        authStep.textContent = "Le code a expiré. Réessayez.";
+        authCode.hidden = true;
+        authLink.hidden = true;
+        authPolling = false;
+        return;
+      }
+      pollAuth();
+    } catch {
+      pollAuth();
+    }
+  }, 5000);
+}
+
+function showAuthConnected(data: AuthStatus): void {
+  authPolling = false;
+  authStep.textContent = "Compte connecté";
+  authCode.hidden = true;
+  authLink.hidden = true;
+  authInfo.hidden = false;
+  authInfo.innerHTML = "";
+  if (data.channelThumb) {
+    const img = document.createElement("img");
+    img.src = data.channelThumb;
+    img.alt = "";
+    authInfo.append(img);
+  }
+  const text = document.createElement("div");
+  if (data.channelName) {
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = data.channelName;
+    text.append(name);
+  }
+  if (data.email) {
+    const email = document.createElement("div");
+    email.className = "email";
+    email.textContent = data.email;
+    text.append(email);
+  }
+  authInfo.append(text);
+  authCancel.textContent = "Fermer";
+  const logoutBtn = document.createElement("button");
+  logoutBtn.type = "button";
+  logoutBtn.textContent = "Déconnexion";
+  logoutBtn.style.color = "var(--bad)";
+  logoutBtn.addEventListener("click", async () => {
+    await nativeFetch("/api/auth/logout", { method: "POST" });
+    authDialog.close();
+    void checkAuthStatus();
+  });
+  authCancel.parentElement!.prepend(logoutBtn);
+  void checkAuthStatus();
+}
+
+authBtn.addEventListener("click", () => {
+  if (authBtn.classList.contains("connected")) {
+    void startAuth();
+  } else {
+    void startAuth();
+  }
+});
+
+authCancel.addEventListener("click", () => {
+  authPolling = false;
+  clearTimeout(authPollTimer);
+  authDialog.close();
+  const logout = authCancel.parentElement!.querySelector("button:not(#auth-cancel)");
+  if (logout) logout.remove();
+});
+
+void checkAuthStatus();
+setInterval(() => void checkAuthStatus(), 30000);

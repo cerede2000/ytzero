@@ -93,6 +93,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		"uptimeMs":   time.Since(s.started).Milliseconds(),
 		"acceptance": map[string]any{"state": s.acceptance.State()},
 		"pool":       s.pool.status(),
+		"auth":       authBrief(),
 	})
 }
 
