@@ -5044,8 +5044,8 @@ nativeAudio.addEventListener("volumechange", () => {
 });
 var ambientCanvas = el("ambient-canvas");
 var ambientCtx = ambientCanvas.getContext("2d");
-ambientCanvas.width = 16;
-ambientCanvas.height = 9;
+ambientCanvas.width = 32;
+ambientCanvas.height = 18;
 var ambientTimer = null;
 var ambientEnabled = localStorage.getItem("sabr-ambient") !== "off";
 function paintAmbient() {
@@ -5060,7 +5060,7 @@ function startAmbient() {
   if (!ambientEnabled) return;
   stopAmbient();
   paintAmbient();
-  ambientTimer = setInterval(paintAmbient, 500);
+  ambientTimer = setInterval(paintAmbient, 250);
 }
 function setAmbient(on) {
   ambientEnabled = on;
@@ -5088,8 +5088,6 @@ function wakeControls() {
       closeSettings();
       const ctx = document.getElementById("ctx-menu");
       if (ctx) ctx.hidden = true;
-      const tbm = document.getElementById("toolbar-menu");
-      if (tbm) tbm.hidden = true;
     }
   }, 3e3);
 }
@@ -5401,7 +5399,6 @@ async function copyText(text) {
 }
 el("video-click").addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  toolbarMenu.hidden = true;
   ctxMenu.hidden = false;
   const rect = stage.getBoundingClientRect();
   ctxMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - ctxMenu.offsetWidth))}px`;
@@ -5432,7 +5429,7 @@ ${codecs(p.audio.mimeType)}` : "Aucune vid\xE9o");
     updateStats();
   }
 });
-var toolbarMenu = el("toolbar-menu");
+var toolbarPage = el("settings-toolbar");
 var TOOLBAR_KEY = "sabr-toolbar";
 function loadToolbarConfig() {
   try {
@@ -5443,7 +5440,7 @@ function loadToolbarConfig() {
 }
 function applyToolbarConfig() {
   const config = loadToolbarConfig();
-  for (const box of toolbarMenu.querySelectorAll("[data-toolbar-btn]")) {
+  for (const box of toolbarPage.querySelectorAll("[data-toolbar-btn]")) {
     const id = box.dataset.toolbarBtn;
     const visible = config[id] !== false;
     box.checked = visible;
@@ -5453,7 +5450,7 @@ function applyToolbarConfig() {
   }
 }
 applyToolbarConfig();
-toolbarMenu.addEventListener("change", (e) => {
+toolbarPage.addEventListener("change", (e) => {
   const box = e.target;
   if (!box.dataset.toolbarBtn) return;
   const config = loadToolbarConfig();
@@ -5463,24 +5460,6 @@ toolbarMenu.addEventListener("change", (e) => {
   } catch {
   }
   applyToolbarConfig();
-});
-document.querySelector(".controls .row").addEventListener("contextmenu", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  ctxMenu.hidden = true;
-  toolbarMenu.hidden = false;
-  const rect = stage.getBoundingClientRect();
-  toolbarMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - toolbarMenu.offsetWidth))}px`;
-  toolbarMenu.style.top = `${Math.max(0, Math.min(e.clientY - rect.top, rect.height - toolbarMenu.offsetHeight))}px`;
-});
-document.addEventListener("click", (e) => {
-  if (!toolbarMenu.contains(e.target)) toolbarMenu.hidden = true;
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !toolbarMenu.hidden) {
-    toolbarMenu.hidden = true;
-    e.stopPropagation();
-  }
 });
 var amplifierRange = el("amplifier-range");
 var amplifierValue = el("amplifier-value");
