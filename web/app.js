@@ -4602,11 +4602,12 @@ function clearMediaSession() {
   }
 }
 var bezelTimer;
-function showBezel(svgPath) {
+function showBezel(svgPath, text) {
   clearTimeout(bezelTimer);
   bezel.hidden = false;
   bezel.classList.remove("show");
-  bezel.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${svgPath}"/></svg>`;
+  const svg = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${svgPath}"/></svg>`;
+  bezel.innerHTML = text ? `<div class="bezel-inner">${svg}<span class="bezel-text">${text}</span></div>` : svg;
   void bezel.offsetWidth;
   bezel.classList.add("show");
   bezelTimer = setTimeout(() => {
@@ -4620,6 +4621,7 @@ var BEZEL_FWD = "M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z";
 var BEZEL_REW = "M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z";
 var BEZEL_MUTE = "M16.5 12A4.5 4.5 0 0014 8.5v2.09l2.42 2.42c.03-.17.08-.34.08-.51zM19 12a7 7 0 01-.57 2.8l1.5 1.5A9 9 0 0021 12a9 9 0 00-7-8.77v2.06A7 7 0 0119 12zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z";
 var BEZEL_VOL = "M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z";
+var BEZEL_VOL_DOWN = "M18.5 12A4.5 4.5 0 0016 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z";
 var currentSettingsPage = "main";
 function openSettings() {
   const wasOpen = !settingsPanel.hidden;
@@ -4910,9 +4912,25 @@ video.addEventListener("waiting", () => {
 video.addEventListener("pause", () => {
   if (current) endWait(current);
 });
+var clickTimer = null;
+function cancelClick() {
+  if (clickTimer === null) return false;
+  clearTimeout(clickTimer);
+  clickTimer = null;
+  return true;
+}
 el("video-click").addEventListener("click", () => {
-  closeSettings();
-  togglePlay();
+  if (cancelClick()) return;
+  clickTimer = setTimeout(() => {
+    clickTimer = null;
+    closeSettings();
+    togglePlay();
+  }, 200);
+});
+el("video-click").addEventListener("dblclick", (e) => {
+  e.preventDefault();
+  cancelClick();
+  toggleFullscreen();
 });
 video.addEventListener("timeupdate", () => {
   if (!video.seeking) {
@@ -4943,10 +4961,14 @@ function updatePlayIcon() {
   icon.innerHTML = video.paused ? PLAY_SVG : PAUSE_SVG;
   labelButton(playButton, video.paused ? "Lecture" : "Pause", "k");
 }
+function labelMute(media) {
+  labelButton(muteButton, media.muted ? "Remettre le son" : "Couper le son", "m");
+  if (!media.muted) muteButton.title = `Volume ${Math.round(media.volume * 100)}% (m)`;
+}
 function updateVolIcon() {
   const icon = el("vol-icon");
   icon.innerHTML = video.muted ? MUTE_SVG : VOL_SVG;
-  labelButton(muteButton, video.muted ? "Remettre le son" : "Couper le son", "m");
+  labelMute(video);
 }
 for (const type of ["play", "pause", "emptied"]) {
   video.addEventListener(type, updatePlayIcon);
@@ -4981,8 +5003,28 @@ nativeAudio.addEventListener("volumechange", () => {
   volume.value = String(nativeAudio.muted ? 0 : nativeAudio.volume);
   paintVolume();
   el("vol-icon").innerHTML = nativeAudio.muted ? MUTE_SVG : VOL_SVG;
-  labelButton(muteButton, nativeAudio.muted ? "Remettre le son" : "Couper le son", "m");
+  labelMute(nativeAudio);
 });
+var ambientCanvas = el("ambient-canvas");
+var ambientCtx = ambientCanvas.getContext("2d");
+ambientCanvas.width = 16;
+ambientCanvas.height = 9;
+var ambientTimer = null;
+function paintAmbient() {
+  if (video.paused || video.ended || !video.videoWidth || document.hidden) return;
+  ambientCtx?.drawImage(video, 0, 0, ambientCanvas.width, ambientCanvas.height);
+}
+function stopAmbient() {
+  if (ambientTimer !== null) clearInterval(ambientTimer);
+  ambientTimer = null;
+}
+function startAmbient() {
+  stopAmbient();
+  paintAmbient();
+  ambientTimer = setInterval(paintAmbient, 500);
+}
+video.addEventListener("playing", startAmbient);
+for (const type of ["pause", "ended", "emptied"]) video.addEventListener(type, stopAmbient);
 function wakeControls() {
   clearTimeout(idleTimer);
   stage.classList.remove("idle");
@@ -5025,6 +5067,7 @@ function draw() {
   const now = dragMs ?? pendingSeekMs ?? (nativeAudioActive ? nativeAudio.currentTime * 1e3 : video.currentTime * 1e3);
   const share = (ms) => `${total ? Math.min(100, ms / total * 100) : 0}%`;
   el("played").style.width = share(now);
+  el("idle-progress").style.width = share(now);
   thumb.style.left = share(now);
   const chapter = chapterAt(now);
   if (chapterBox.textContent !== chapter) chapterBox.textContent = chapter;
@@ -5183,22 +5226,22 @@ document.addEventListener("keydown", (event) => {
     if (nativeAudioActive) {
       nativeAudio.currentTime = Math.max(0, nativeAudio.currentTime - 5);
     } else void seek((pendingSeekMs ?? video.currentTime * 1e3) - 5e3);
-    showBezel(BEZEL_REW);
+    showBezel(BEZEL_REW, "-5s");
   } else if (key === "arrowright") {
     if (nativeAudioActive) {
       nativeAudio.currentTime += 5;
     } else void seek((pendingSeekMs ?? video.currentTime * 1e3) + 5e3);
-    showBezel(BEZEL_FWD);
+    showBezel(BEZEL_FWD, "+5s");
   } else if (key === "j") {
     if (nativeAudioActive) {
       nativeAudio.currentTime = Math.max(0, nativeAudio.currentTime - 10);
     } else void seek((pendingSeekMs ?? video.currentTime * 1e3) - 1e4);
-    showBezel(BEZEL_REW);
+    showBezel(BEZEL_REW, "-10s");
   } else if (key === "l") {
     if (nativeAudioActive) {
       nativeAudio.currentTime += 10;
     } else void seek((pendingSeekMs ?? video.currentTime * 1e3) + 1e4);
-    showBezel(BEZEL_FWD);
+    showBezel(BEZEL_FWD, "+10s");
   } else if (key === "f") toggleFullscreen();
   else if (key === "m") {
     const m = activeMedia();
@@ -5261,6 +5304,7 @@ function changeVolume(delta) {
   m.volume = Math.max(0, Math.min(1, m.volume + delta));
   m.muted = m.volume === 0;
   volume.value = String(m.muted ? 0 : m.volume);
+  showBezel(m.muted ? BEZEL_MUTE : delta > 0 ? BEZEL_VOL : BEZEL_VOL_DOWN, `${Math.round(m.volume * 100)}%`);
 }
 for (const target of [muteButton, volume]) {
   target.addEventListener("wheel", (e) => {
@@ -5305,7 +5349,7 @@ document.addEventListener("click", () => {
   ctxMenu.hidden = true;
 });
 ctxMenu.addEventListener("click", (e) => {
-  const action = e.target.dataset.action;
+  const action = e.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
   ctxMenu.hidden = true;
   const url = `${location.origin}${location.pathname}?v=${lastVideoId}`;

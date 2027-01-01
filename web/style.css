@@ -67,6 +67,8 @@ form { display: flex; gap: 8px; }
 .icon-btn svg { width: 26px; height: 26px; }
 .bezel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0); z-index: 12; width: 56px; height: 56px; border-radius: 50%; background: rgb(0 0 0 / .65); display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .bezel svg { width: 28px; height: 28px; fill: #fff; }
+.bezel-inner { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bezel-text { font-size: 13px; font-weight: 600; color: #fff; }
 .bezel.show { animation: bezelPop .4s ease-out forwards; }
 @keyframes bezelPop { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 1; } 50% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
 .settings-panel { position: absolute; right: 10px; bottom: 54px; z-index: 15; width: 300px; max-height: min(360px, calc(100% - 64px)); overflow-y: auto; background: rgb(28 28 28 / .95); border-radius: 10px; padding: 6px 0; color: #fff; backdrop-filter: blur(8px); transform-origin: bottom right; animation: settingsIn .15s ease-out; }
@@ -155,11 +157,23 @@ textarea { display: block; width: 100%; margin-top: 8px; background: var(--panel
 body.theater header, body.theater main { max-width: 100%; }
 body.theater .player { max-width: 100%; border-radius: 0; border-left: 0; border-right: 0; }
 body.theater .stage { aspect-ratio: 16 / 9; }
-.player-slot { display: flow-root; }
+.player-slot { display: flow-root; position: relative; }
+/* A glow of the picture's colours around the player. A canvas keeps its own size under inset alone: it is given one.
+   Sideways it stops at the page's padding, or a narrow window would scroll; the blur spreads further by itself. */
+.ambient-canvas { position: absolute; inset: -30px -12px; width: calc(100% + 24px); height: calc(100% + 60px); z-index: -1; filter: blur(60px) saturate(1.5); opacity: .35; pointer-events: none; }
 .player.mini { position: fixed; bottom: 16px; right: 16px; width: 360px; max-width: calc(100% - 32px); margin: 0; z-index: 50; border-radius: 12px; box-shadow: 0 4px 20px rgb(0 0 0 / .4); }
 .player.mini .stage { aspect-ratio: 16 / 9; }
 .mini-close { all: unset; position: absolute; top: 4px; right: 4px; z-index: 51; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .6); color: #fff; border-radius: 50%; cursor: pointer; font-size: 16px; }
 .mini-close:hover { background: rgb(0 0 0 / .8); }
+/* The thin progress bar left when the controls are hidden; the mini player always shows it. */
+.idle-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: #f00; z-index: 11; transition: width .25s linear; pointer-events: none; opacity: 0; }
+.stage.idle .idle-progress { opacity: 1; }
+.stage:not(.idle) .idle-progress { opacity: 0; transition: opacity .15s; }
+.player.mini .idle-progress { opacity: 1; }
+.player.mini .controls { padding: 40px 8px 8px; }
+.player.mini .icon-btn svg { width: 20px; height: 20px; }
+.player.mini .time { font-size: .75rem; }
 .ctx-menu { position: absolute; z-index: 20; background: rgb(28 28 28 / .95); border-radius: 8px; padding: 4px 0; color: #fff; backdrop-filter: blur(8px); min-width: 240px; }
-.ctx-menu button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 8px 16px; font-size: 13px; cursor: pointer; }
+.ctx-icon { width: 18px; height: 18px; opacity: .7; flex-shrink: 0; }
+.ctx-menu button { all: unset; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 8px 16px; font-size: 13px; cursor: pointer; }
 .ctx-menu button:hover { background: rgb(255 255 255 / .1); }
