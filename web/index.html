@@ -29,16 +29,27 @@
   <div id="results" class="results" hidden></div>
   <div id="error" class="error" role="alert" hidden></div>
 
+  <!-- Keeps the player's place in the page while it floats as a mini player. -->
+  <div id="player-slot" class="player-slot">
   <section id="player" class="player" aria-label="Lecteur vidéo">
+    <button id="mini-close" type="button" class="mini-close" hidden aria-label="Fermer le mini-lecteur">&times;</button>
     <div id="stage" class="stage">
       <video id="video" playsinline></video>
       <div id="video-click" class="video-click"></div>
       <img id="poster" class="poster" alt="" hidden>
       <div id="step" class="step" role="status" hidden></div>
-      <button id="bigplay" type="button" class="bigplay" aria-label="Lire la vidéo" hidden>&#9654;</button>
+      <button id="bigplay" type="button" class="bigplay" aria-label="Lire la vidéo" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor" width="32" height="32"><path d="M8 5v14l11-7z"/></svg>
+      </button>
       <div id="bezel" class="bezel" hidden></div>
       <div id="stats-overlay" class="stats-overlay" hidden>
         <div id="stats-content"></div>
+      </div>
+      <div id="ctx-menu" class="ctx-menu" hidden>
+        <button type="button" data-action="copy-url">Copier l'URL de la vidéo</button>
+        <button type="button" data-action="copy-url-time">Copier l'URL à la position actuelle</button>
+        <button type="button" data-action="copy-debug">Copier les infos de débogage</button>
+        <button type="button" data-action="stats-toggle">Statistiques avancées</button>
       </div>
       <div class="controls">
         <div id="seek" class="seek" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
@@ -47,28 +58,31 @@
           <div id="tip" class="tip" hidden></div>
         </div>
         <div class="row">
-          <button id="play" type="button" class="icon-btn" aria-label="Lecture">
+          <button id="play" type="button" class="icon-btn" aria-label="Lecture" title="Lecture (k)">
             <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
           </button>
-          <button id="next-btn" type="button" class="icon-btn" aria-label="Suivant" hidden>
+          <button id="next-btn" type="button" class="icon-btn" aria-label="Suivant" title="Suivant" hidden>
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2-8.14L11.03 12 8 14.14V9.86zM16 6h2v12h-2z"/></svg>
           </button>
           <span id="time" class="time">0:00 / 0:00</span>
-          <button id="mute" type="button" class="icon-btn" aria-label="Couper le son">
+          <button id="mute" type="button" class="icon-btn" aria-label="Couper le son" title="Couper le son (m)">
             <svg id="vol-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z"/></svg>
           </button>
           <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
           <span class="spacer"></span>
-          <button id="subs-btn" type="button" class="icon-btn" aria-label="Sous-titres" hidden>
+          <button id="subs-btn" type="button" class="icon-btn" aria-label="Sous-titres" title="Sous-titres (c)" hidden>
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V6a2 2 0 00-2-2zm0 14H4V6h16v12zM6 10h2v2H6v-2zm0 4h8v2H6v-2zm10 0h2v2h-2v-2zm-6-4h8v2h-8v-2z"/></svg>
           </button>
-          <button id="settings-btn" type="button" class="icon-btn" aria-label="Paramètres">
+          <button id="settings-btn" type="button" class="icon-btn" aria-label="Paramètres" title="Paramètres (s)">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 000-1.88l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7.04 7.04 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.48.48 0 00-.48.41l-.36 2.54a7.04 7.04 0 00-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87a.48.48 0 00.12.61l2.03 1.58a7.07 7.07 0 000 1.88l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32a.49.49 0 00.59.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54a7.04 7.04 0 001.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.6 3.6 0 0112 15.6z"/></svg>
           </button>
-          <button id="pip" type="button" class="icon-btn" aria-label="Image dans l'image">
+          <button id="pip" type="button" class="icon-btn" aria-label="Image dans l'image" title="Image dans l'image (i)">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 11h-8v6h8v-6zm4 8V4.98A2 2 0 0021 3H3a2 2 0 00-2 2v14a2 2 0 002 2h18a2 2 0 002-2zm-2 .02H3V4.97h18v14.05z"/></svg>
           </button>
-          <button id="fullscreen" type="button" class="icon-btn" aria-label="Plein écran">
+          <button id="theater" type="button" class="icon-btn" aria-label="Mode cinéma" title="Mode cinéma (t)">
+            <svg id="theater-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6H5c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H5V8h14v10z"/></svg>
+          </button>
+          <button id="fullscreen" type="button" class="icon-btn" aria-label="Plein écran" title="Plein écran (f)">
             <svg id="fs-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
           </button>
         </div>
@@ -147,6 +161,13 @@
             </span>
             <div class="toggle-switch"></div>
           </button>
+          <button id="autoplay" type="button" class="settings-row settings-row-toggle" data-toggle="autoplay" role="switch" aria-checked="true">
+            <span class="settings-row-left">
+              <svg class="settings-row-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <span>Lecture auto</span>
+            </span>
+            <div class="toggle-switch on"></div>
+          </button>
         </div>
         <div id="settings-quality" class="settings-page" hidden>
           <button type="button" class="settings-back">← Qualité</button>
@@ -184,6 +205,7 @@
       <select id="track" aria-hidden="true" hidden></select>
     </div>
   </section>
+  </div>
   <div class="meta"><h2 id="title"></h2><p id="chapter"></p><p id="author"></p></div>
 
   <section aria-labelledby="mh">

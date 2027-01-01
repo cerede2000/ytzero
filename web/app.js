@@ -4070,6 +4070,7 @@ function setToggle(row, on) {
 var video = el("video");
 var linkField = el("link");
 var playerBox = el("player");
+var playerSlot = el("player-slot");
 var stage = el("stage");
 var poster = el("poster");
 var stepBox = el("step");
@@ -4098,6 +4099,9 @@ var settingsBtn = el("settings-btn");
 var subsBtn = el("subs-btn");
 var speedRange = el("speed-range");
 var speedValue = el("speed-value");
+var theaterButton = el("theater");
+var miniClose = el("mini-close");
+var ctxMenu = el("ctx-menu");
 var nativeAudio = document.createElement("audio");
 nativeAudio.preload = "auto";
 stage.appendChild(nativeAudio);
@@ -4223,6 +4227,7 @@ function fillMenus(p) {
   if (p.audio.trackId !== null) trackSelect.value = p.audio.trackId;
 }
 function removeSubtitles() {
+  subsBtn.classList.remove("active");
   if (!subtitleTrack) return;
   subtitleTrack.track.mode = "disabled";
   subtitleTrack.remove();
@@ -4248,6 +4253,7 @@ function selectSubtitles(captions) {
   video.append(track);
   track.track.mode = "showing";
   subtitleTrack = track;
+  subsBtn.classList.add("active");
 }
 function fillMarks(info) {
   const chapters = info.isLive || !info.durationMs ? [] : info.chapters.slice(1);
@@ -4924,21 +4930,30 @@ var PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
 var PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
 var VOL_SVG = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0014 8.5v7a4.49 4.49 0 002.5-3.5zM14 3.23v2.06a7 7 0 010 13.42v2.06A9 9 0 0014 3.23z"/>';
 var MUTE_SVG = '<path d="M16.5 12A4.5 4.5 0 0014 8.5v2.09l2.42 2.42c.03-.17.08-.34.08-.51zM19 12a7 7 0 01-.57 2.8l1.5 1.5A9 9 0 0021 12a9 9 0 00-7-8.77v2.06A7 7 0 0119 12zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 003.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+function labelButton(button, name, key) {
+  button.setAttribute("aria-label", name);
+  button.title = `${name} (${key})`;
+}
+function paintVolume() {
+  const share = Number(volume.value) * 100;
+  volume.style.background = `linear-gradient(to right, #fff ${share}%, rgb(255 255 255 / .3) ${share}%)`;
+}
 function updatePlayIcon() {
   const icon = el("play-icon");
   icon.innerHTML = video.paused ? PLAY_SVG : PAUSE_SVG;
-  playButton.setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
+  labelButton(playButton, video.paused ? "Lecture" : "Pause", "k");
 }
 function updateVolIcon() {
   const icon = el("vol-icon");
   icon.innerHTML = video.muted ? MUTE_SVG : VOL_SVG;
-  muteButton.setAttribute("aria-label", video.muted ? "Remettre le son" : "Couper le son");
+  labelButton(muteButton, video.muted ? "Remettre le son" : "Couper le son", "m");
 }
 for (const type of ["play", "pause", "emptied"]) {
   video.addEventListener(type, updatePlayIcon);
 }
 video.addEventListener("volumechange", () => {
   volume.value = String(video.muted ? 0 : video.volume);
+  paintVolume();
   updateVolIcon();
 });
 nativeAudio.addEventListener("playing", () => {
@@ -4946,17 +4961,17 @@ nativeAudio.addEventListener("playing", () => {
   bigPlay.hidden = true;
   showStep(null);
   el("play-icon").innerHTML = PAUSE_SVG;
-  playButton.setAttribute("aria-label", "Pause");
+  labelButton(playButton, "Pause", "k");
 });
 nativeAudio.addEventListener("pause", () => {
   if (!nativeAudioActive) return;
   el("play-icon").innerHTML = PLAY_SVG;
-  playButton.setAttribute("aria-label", "Lecture");
+  labelButton(playButton, "Lecture", "k");
 });
 nativeAudio.addEventListener("ended", () => {
   if (!nativeAudioActive) return;
   el("play-icon").innerHTML = PLAY_SVG;
-  playButton.setAttribute("aria-label", "Lecture");
+  labelButton(playButton, "Lecture", "k");
 });
 nativeAudio.addEventListener("timeupdate", () => {
   if (nativeAudioActive) checkSponsorSkip(nativeAudio.currentTime * 1e3);
@@ -4964,8 +4979,9 @@ nativeAudio.addEventListener("timeupdate", () => {
 nativeAudio.addEventListener("volumechange", () => {
   if (!nativeAudioActive) return;
   volume.value = String(nativeAudio.muted ? 0 : nativeAudio.volume);
+  paintVolume();
   el("vol-icon").innerHTML = nativeAudio.muted ? MUTE_SVG : VOL_SVG;
-  muteButton.setAttribute("aria-label", nativeAudio.muted ? "Remettre le son" : "Couper le son");
+  labelButton(muteButton, nativeAudio.muted ? "Remettre le son" : "Couper le son", "m");
 });
 function wakeControls() {
   clearTimeout(idleTimer);
@@ -4974,7 +4990,12 @@ function wakeControls() {
   if (paused) return;
   idleTimer = setTimeout(() => {
     const stillPlaying = nativeAudioActive ? !nativeAudio.paused : !video.paused;
-    if (stillPlaying && dragMs === null) stage.classList.add("idle");
+    if (stillPlaying && dragMs === null) {
+      stage.classList.add("idle");
+      closeSettings();
+      const ctx = document.getElementById("ctx-menu");
+      if (ctx) ctx.hidden = true;
+    }
   }, 3e3);
 }
 for (const type of ["mousemove", "mousedown", "touchstart", "keydown", "focusin"]) {
@@ -5114,9 +5135,11 @@ el("fullscreen").addEventListener("click", toggleFullscreen);
 pipButton.hidden = !document.pictureInPictureEnabled;
 pipButton.addEventListener("click", togglePip);
 subsBtn.addEventListener("click", () => {
-  settingsPanel.hidden = false;
-  showSettingsPage("subs");
-  fillSettingsSubs();
+  if (subsSelect.options.length <= 1) return;
+  subsSelect.value = subsSelect.value ? "" : subsSelect.options[1]?.value ?? "";
+  selectSubtitles(current?.info.captions ?? []);
+  if (currentSettingsPage === "subs") fillSettingsSubs();
+  syncSettingsLabels();
 });
 subsSelect.addEventListener("change", () => selectSubtitles(current?.info.captions ?? []));
 speedSelect.addEventListener("change", applySpeed);
@@ -5190,13 +5213,118 @@ document.addEventListener("keydown", (event) => {
   } else if (key === "c") {
     subsBtn.hidden ? void 0 : openSettings();
   } else if (key === "s") openSettings();
-  else if (key >= "0" && key <= "9" && current && !current.info.isLive) {
+  else if (key === "t") toggleTheater();
+  else if (key === "a") audioOnlyBox.click();
+  else if (key === "arrowup") changeVolume(0.05);
+  else if (key === "arrowdown") changeVolume(-0.05);
+  else if (key === "home" && current && !current.info.isLive) {
+    if (nativeAudioActive) nativeAudio.currentTime = 0;
+    else void seek(0);
+  } else if (key === "end" && current && !current.info.isLive) {
+    const ms = current.info.durationMs - 1e3;
+    if (nativeAudioActive) nativeAudio.currentTime = ms / 1e3;
+    else void seek(ms);
+  } else if (key >= "0" && key <= "9" && current && !current.info.isLive) {
     const pct = Number(key) / 10;
     const ms = pct * current.info.durationMs;
     if (nativeAudioActive) nativeAudio.currentTime = ms / 1e3;
     else void seek(ms);
   } else return;
   event.preventDefault();
+});
+var THEATER_SVG = '<path d="M19 6H5c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H5V8h14v10z"/>';
+var THEATER_EXIT_SVG = '<path d="M19 4H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H5V6h14v12z"/>';
+function toggleTheater() {
+  const on = document.body.classList.toggle("theater");
+  el("theater-icon").innerHTML = on ? THEATER_EXIT_SVG : THEATER_SVG;
+  labelButton(theaterButton, on ? "Mode normal" : "Mode cin\xE9ma", "t");
+}
+theaterButton.addEventListener("click", toggleTheater);
+function setMini(on) {
+  if (on !== playerBox.classList.contains("mini")) playerSlot.style.minHeight = on ? `${playerSlot.offsetHeight}px` : "";
+  playerBox.classList.toggle("mini", on);
+  miniClose.hidden = !on;
+}
+new IntersectionObserver(([entry]) => {
+  if (!entry) return;
+  setMini(!entry.isIntersecting && !video.paused && !document.fullscreenElement);
+}, { threshold: 0.3 }).observe(playerSlot);
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement) setMini(false);
+});
+miniClose.addEventListener("click", () => {
+  setMini(false);
+  playerSlot.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+function changeVolume(delta) {
+  const m = activeMedia();
+  m.volume = Math.max(0, Math.min(1, m.volume + delta));
+  m.muted = m.volume === 0;
+  volume.value = String(m.muted ? 0 : m.volume);
+}
+for (const target of [muteButton, volume]) {
+  target.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    changeVolume(e.deltaY < 0 ? 0.05 : -0.05);
+  }, { passive: false });
+}
+var savedVolume = localStorage.getItem("sabr-volume");
+if (savedVolume) {
+  video.volume = Number(savedVolume);
+  volume.value = savedVolume;
+}
+paintVolume();
+video.addEventListener("volumechange", () => {
+  if (video.muted) return;
+  try {
+    localStorage.setItem("sabr-volume", String(video.volume));
+  } catch {
+  }
+});
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  playerBox.append(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+}
+el("video-click").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  ctxMenu.hidden = false;
+  const rect = stage.getBoundingClientRect();
+  ctxMenu.style.left = `${Math.max(0, Math.min(e.clientX - rect.left, rect.width - ctxMenu.offsetWidth))}px`;
+  ctxMenu.style.top = `${Math.max(0, Math.min(e.clientY - rect.top, rect.height - ctxMenu.offsetHeight))}px`;
+});
+document.addEventListener("click", () => {
+  ctxMenu.hidden = true;
+});
+ctxMenu.addEventListener("click", (e) => {
+  const action = e.target.dataset.action;
+  if (!action) return;
+  ctxMenu.hidden = true;
+  const url = `${location.origin}${location.pathname}?v=${lastVideoId}`;
+  if (action === "copy-url") {
+    void copyText(url);
+  } else if (action === "copy-url-time") {
+    void copyText(`${url}&t=${Math.floor(activeMedia().currentTime)}`);
+  } else if (action === "copy-debug") {
+    const p = current;
+    void copyText(p ? `${p.info.title}
+${codecName(p.quality.mimeType)} ${p.quality.qualityLabel}
+${codecs(p.quality.mimeType)}
+${codecs(p.audio.mimeType)}` : "Aucune vid\xE9o");
+  } else if (action === "stats-toggle") {
+    const statsBtn = el("stats");
+    setToggle(statsBtn, !isOn(statsBtn));
+    statsOverlay.hidden = !isOn(statsBtn);
+    updateStats();
+  }
 });
 var suggestionBox = el("suggestions");
 var resultsBox = el("results");
@@ -5344,7 +5472,7 @@ function resultCard(item) {
   card.addEventListener("click", () => {
     linkField.value = item.videoId;
     resultsBox.hidden = true;
-    playerBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    playerSlot.scrollIntoView({ behavior: "smooth", block: "start" });
     void load(item.videoId);
   });
   return card;
