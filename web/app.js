@@ -4123,6 +4123,13 @@ nativeAudio.preload = "auto";
 stage.appendChild(nativeAudio);
 nativeAudio.style.display = "none";
 var nativeAudioActive = false;
+var nativeAudioStartPos = 0;
+function audioPos() {
+  return nativeAudioStartPos + nativeAudio.currentTime;
+}
+function setAudioPos(abs) {
+  nativeAudio.currentTime = Math.max(0, abs - nativeAudioStartPos);
+}
 var audioModeBadge = null;
 var runCounter = 0;
 var current = null;
@@ -4321,7 +4328,7 @@ function checkSponsorSkip(nowMs) {
   for (const s of current.sponsorSegments) {
     if (s.action !== "skip") continue;
     if (nowMs >= s.startTime && nowMs < s.endTime - 500) {
-      if (nativeAudioActive) nativeAudio.currentTime = s.endTime / 1e3;
+      if (nativeAudioActive) nativeAudio.currentTime = s.endTime / 1e3 - nativeAudioStartPos;
       else void seek(s.endTime);
       return;
     }
@@ -4611,7 +4618,7 @@ function setupMediaSession(p) {
   navigator.mediaSession.setActionHandler("play", () => nativeAudio.play());
   navigator.mediaSession.setActionHandler("pause", () => nativeAudio.pause());
   navigator.mediaSession.setActionHandler("seekto", (d) => {
-    if (d.seekTime != null) nativeAudio.currentTime = d.seekTime;
+    if (d.seekTime != null) setAudioPos(d.seekTime);
   });
   navigator.mediaSession.setActionHandler("seekbackward", (d) => {
     nativeAudio.currentTime = Math.max(0, nativeAudio.currentTime - (d.seekOffset ?? 10));
@@ -4859,6 +4866,7 @@ async function setAudioOnly() {
   poster.hidden = !wanted;
   qualitySelect.disabled = wanted || p.qualities.length < 2;
   if (wanted) {
+    const pos = video.currentTime;
     endWait(p);
     p.busy++;
     try {
@@ -4879,7 +4887,7 @@ async function setAudioOnly() {
       failure("Le mode audio natif n'est pas disponible.", new Error("no session id"));
       return;
     }
-    const pos = video.currentTime;
+    nativeAudioStartPos = pos;
     nativeAudio.src = `/api/audio/${encodeURIComponent(sessionId)}/manifest.m3u8?pos=${pos.toFixed(3)}`;
     nativeAudio.volume = video.volume;
     nativeAudio.muted = video.muted;
@@ -4893,13 +4901,12 @@ async function setAudioOnly() {
     setupMediaSession(p);
     wakeControls();
   } else {
-    const pos = nativeAudio.currentTime;
+    const pos = nativeAudioStartPos + nativeAudio.currentTime;
     nativeAudio.pause();
     nativeAudio.removeAttribute("src");
     nativeAudioActive = false;
     showAudioBadge(false);
     clearMediaSession();
-    video.currentTime = pos;
     endWait(p);
     p.busy++;
     try {
@@ -4911,6 +4918,7 @@ async function setAudioOnly() {
     } finally {
       p.busy--;
     }
+    video.currentTime = pos;
     video.play();
     wakeControls();
   }
@@ -5033,7 +5041,7 @@ nativeAudio.addEventListener("ended", () => {
   labelButton(playButton, "Lecture", "k");
 });
 nativeAudio.addEventListener("timeupdate", () => {
-  if (nativeAudioActive) checkSponsorSkip(nativeAudio.currentTime * 1e3);
+  if (nativeAudioActive) checkSponsorSkip((nativeAudioStartPos + nativeAudio.currentTime) * 1e3);
 });
 nativeAudio.addEventListener("volumechange", () => {
   if (!nativeAudioActive) return;
@@ -5115,7 +5123,7 @@ function bufferedEnd() {
 }
 function draw() {
   const total = durationMs();
-  const now = dragMs ?? pendingSeekMs ?? (nativeAudioActive ? nativeAudio.currentTime * 1e3 : video.currentTime * 1e3);
+  const now = dragMs ?? pendingSeekMs ?? (nativeAudioActive ? audioPos() * 1e3 : video.currentTime * 1e3);
   const share = (ms) => `${total ? Math.min(100, ms / total * 100) : 0}%`;
   el("played").style.width = share(now);
   el("idle-progress").style.width = share(now);
@@ -5190,7 +5198,7 @@ seekBar.addEventListener("pointerup", () => {
   tip.hidden = true;
   wakeControls();
   if (ms !== null) {
-    if (nativeAudioActive) nativeAudio.currentTime = ms / 1e3;
+    if (nativeAudioActive) setAudioPos(ms / 1e3);
     else void seek(ms);
   }
 });
@@ -5317,16 +5325,16 @@ document.addEventListener("keydown", (event) => {
   else if (key === "arrowup") changeVolume(0.05);
   else if (key === "arrowdown") changeVolume(-0.05);
   else if (key === "home" && current && !current.info.isLive) {
-    if (nativeAudioActive) nativeAudio.currentTime = 0;
+    if (nativeAudioActive) setAudioPos(0);
     else void seek(0);
   } else if (key === "end" && current && !current.info.isLive) {
     const ms = current.info.durationMs - 1e3;
-    if (nativeAudioActive) nativeAudio.currentTime = ms / 1e3;
+    if (nativeAudioActive) setAudioPos(ms / 1e3);
     else void seek(ms);
   } else if (key >= "0" && key <= "9" && current && !current.info.isLive) {
     const pct = Number(key) / 10;
     const ms = pct * current.info.durationMs;
-    if (nativeAudioActive) nativeAudio.currentTime = ms / 1e3;
+    if (nativeAudioActive) setAudioPos(ms / 1e3);
     else void seek(ms);
   } else return;
   event.preventDefault();
