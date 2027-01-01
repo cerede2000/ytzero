@@ -61,19 +61,16 @@ export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {
     setPlayError(false);
     try {
       // Only fetch when pressed; the sidebar's list endpoint contains counts, not videos.
-<<<<<<< HEAD
       const { videos, sort } = await api.userPlaylist(playlist.id, playlist.video_sort ?? "playlist-order");
       const video = playlistContinueTarget(videos) ?? videos[0];
       if (!video) return;
       rememberProfileAudioMode(rememberedProfileId(), audioOnly);
       onPlay(video, { version: 1, kind: "user-playlist", playlistUuid: playlist.portable_uuid, sort });
-=======
       const { videos } = await api.userPlaylist(playlist.id, "playlist-order");
       const play = sidebarPlaylistPlay(playlist, videos, audioOnly);
       if (!play) return;
       rememberProfileAudioMode(rememberedProfileId(), audioOnly);
       onPlay(play.video, play.queue, play.options);
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     } catch {
       setPlayError(true);
     } finally {

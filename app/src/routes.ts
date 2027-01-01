@@ -54,6 +54,7 @@ import { registerLocalChannelRoutes } from "./routes/localChannelRoutes";
 import { registerVideoActionRoutes } from "./routes/videoActionRoutes";
 import { registerPlaybackRoutes } from "./routes/playbackRoutes";
 import { registerNativePlaybackRoutes } from "./routes/nativePlaybackRoutes";
+import { registerSabrRoutes } from "./routes/sabrRoutes";
 import { serveMediaTicket } from "./nativePlayback";
 import { registerVideoRoutes } from "./routes/videoRoutes";
 import { registerTranscriptRoutes } from "./routes/transcriptRoutes";
@@ -447,6 +448,7 @@ registerTranscriptRoutes(api, currentUserId);
 registerVideoActionRoutes(api, currentUserId);
 registerPlaybackRoutes(api, currentUserId);
 registerNativePlaybackRoutes(api, currentUserId);
+registerSabrRoutes(api, currentUserId);
 
 registerHistoryRoutes(api, { currentUserId, attachTags });
 registerBookmarkRoutes(api, { currentUserId, attachTags });

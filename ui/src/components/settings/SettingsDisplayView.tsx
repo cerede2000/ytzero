@@ -21,6 +21,7 @@ import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { AudioTrackSetting } from "./AudioTrackSetting";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
+import DefaultPlayerSetting from "./DefaultPlayerSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
 import { PROFILE_PLAYER_LANGUAGE } from "../../../../shared/playerLanguage";
 const VideoCardSwipeSetting = lazy(() => import("./VideoCardSwipeSetting").then((module) => ({ default: module.VideoCardSwipeSetting })));
@@ -507,17 +508,13 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               </SettingRow>
             </>
           )}
-          <SettingRow label={t("defaultPlayer")} description={t("defaultPlayerHint")}>
-            <SelectMenu
-              label={t("defaultPlayer")}
-              value={playerDefaultSource}
-              options={[{ value: "youtube", label: t("defaultPlayerYouTube") }, { value: "stream", label: t("defaultPlayerStream") }]}
-              onChange={(next) => {
-                setPlayerDefaultSource(next);
-                savePlayer({ player_default_source: next });
-              }}
-            />
-          </SettingRow>
+          <DefaultPlayerSetting
+            value={playerDefaultSource}
+            onChange={(next) => {
+              setPlayerDefaultSource(next);
+              savePlayer({ player_default_source: next });
+            }}
+          />
           <SettingRow label={t("watchAutoplayOnLoad")} description={t("watchAutoplayOnLoadHint")}>
             <Switch checked={watchAutoplayOnLoad} onCheckedChange={(checked) => {
               setWatchAutoplayOnLoad(checked);

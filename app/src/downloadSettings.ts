@@ -136,7 +136,6 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
   {
     // Was a toggle: stored 0 and 1 keep their meaning as "off" and "one video".
     key: "prefetch_next_playlist_video",
-<<<<<<< HEAD
     type: “slider”,
     label: { en: “Pre-download upcoming videos”, pl: “Pobieraj kolejne filmy z wyprzedzeniem”, de: “Kommende Videos vorab herunterladen”, fr: “Pré-télécharger les vidéos suivantes” },
     description: {
@@ -146,7 +145,6 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
       fr: “Pendant la lecture d'une playlist ou de À regarder plus tard, met en file ce nombre de vidéos suivantes. 0 pour désactiver.”,
     },
     min: 0, max: DOWNLOAD_PREFETCH_MAX, step: 1,
-=======
     type: "toggle",
     label: { en: "Pre-download the next playlist video", pl: "Pobieraj następny film z playlisty z wyprzedzeniem", de: "Nächstes Playlist-Video vorab herunterladen" },
     description: {
@@ -154,7 +152,6 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
       pl: "Podczas oglądania filmu z playlisty dodaje do pobierania tylko następny film.",
       de: "Während ein Playlist-Video läuft, wird nur das nächste Video zum Download vorgemerkt.",
     },
->>>>>>> 2e98d06c (Move our layers onto the implementations upstream now has)
     defaultValue: DL_DEFAULTS.prefetch_next_playlist_video,
   },
   {

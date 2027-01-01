@@ -36,11 +36,17 @@ const eagerBudgets = { javascript: 660_000, css: 107_000 };
  *   ~0.4 KB Dailymotion wiring in the HLS hook and media release on teardown
  *   audio mode is net -0.3 KB here: its player is not in this route's chunks
  *   child profiles add nothing to this route.
+ *
+ * Measured 2027-01-01 with SABR playback: public share 109,178 -> 112,971.
+ * The public page never asks for SABR, but it loads LocalPlayer, which carries
+ * the hook that hands the element between SABR and `src`. The session logic and
+ * the vendored player are lazy chunks and are not in these figures. Watch went
+ * from about 354,200 to 358,300 and stays under its ceiling.
  */
 const routeBudgets: Array<{ chunk: RegExp; maximumBytes: number; label: string }> = [
   { chunk: /^SettingsPage-.*\.js$/, maximumBytes: 363_000, label: "settings route" },
   { chunk: /^WatchPage-.*\.js$/, maximumBytes: 362_000, label: "watch route" },
-  { chunk: /^PublicSharePage-.*\.js$/, maximumBytes: 112_000, label: "public share route" },
+  { chunk: /^PublicSharePage-.*\.js$/, maximumBytes: 116_000, label: "public share route" },
 ];
 
 const assetBudgets: Array<{ pattern: RegExp; maximumBytes: number; label: string }> = [

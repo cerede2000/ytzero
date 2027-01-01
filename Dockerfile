@@ -15,6 +15,43 @@ COPY ui/ .
 COPY shared/ /shared/
 RUN if [ "${YTZERO_CHANGELOG_PREGENERATED}" = "1" ]; then bun run build:prepared; else bun run build; fi
 
+# ---- SABR playback (opt-in, see docs/sabr-playback.md) ----
+# The engine is compiled inside the TypeType-Server module, whose internal packages it imports.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS sabr-engine
+ARG TARGETOS
+ARG TARGETARCH
+ARG TYPETYPE_SERVER_REV=9bbe9f1efaed4013a732baefb64572082bc618af
+ADD https://github.com/TypeType-Video/TypeType-Server.git#${TYPETYPE_SERVER_REV} /src
+WORKDIR /src
+COPY sabr/engine/ ./cmd/ytzero-sabr/
+RUN go mod download
+RUN go test ./cmd/ytzero-sabr
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" -o /out/sabr-engine ./cmd/ytzero-sabr
+
+# TypeType-Token, patched so that it keeps the session it got. The build fails if the patch no longer applies.
+FROM --platform=$BUILDPLATFORM alpine:3 AS sabr-token-source
+ARG SABR_POT_SERVICE_REV=1ca1c18b7e06c7e834e4e93bfab64941e91181c5
+RUN apk add --no-cache git
+ADD https://github.com/TypeType-Video/TypeType-Token.git#${SABR_POT_SERVICE_REV} /token
+COPY sabr/token/keep-session.patch /tmp/
+RUN cd /token && git apply --verbose /tmp/keep-session.patch
+
+FROM --platform=$BUILDPLATFORM oven/bun:1.3-slim AS sabr-token
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+WORKDIR /app
+COPY --from=sabr-token-source /token/package.json /token/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY --from=sabr-token-source /token/src ./src
+RUN bun build src/index.ts --outfile dist/index.js --target bun --external playwright && \
+    cp -R src/vendor dist/vendor
+
+# Installed for the target platform.
+FROM oven/bun:1.3-slim AS sabr-token-deps
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+WORKDIR /app
+COPY --from=sabr-token-source /token/package.json /token/bun.lock ./
+RUN bun install --frozen-lockfile --production
+
 # ---- runtime ----
 # yt-dlp, fetched in a stage of its own.
 FROM alpine:3 AS ytdlp
@@ -50,6 +87,19 @@ RUN apt-get update && \
     rm /tmp/install-deno.sh /tmp/bgutil.tar.gz && \
     apt-get purge -y curl unzip && apt-get autoremove -y && \
     rm -rf /var/lib/apt/lists/*
+# The display and the headed browser the SABR token service runs, in the version its lockfile pins. Only started
+# with SABR_ENABLED=1. Kept above yt-dlp so that a new binary does not download them again.
+COPY --from=sabr-token-deps /app/node_modules /opt/ytzero/sabr/token/node_modules
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends xvfb && \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ytzero/sabr/browsers \
+      bun /opt/ytzero/sabr/token/node_modules/playwright/cli.js install --with-deps --no-shell chromium && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY --from=sabr-token /app/dist /opt/ytzero/sabr/token/dist
+COPY --from=sabr-engine /out/sabr-engine /opt/ytzero/sabr/sabr-engine
+COPY --from=sabr-engine /src/LICENSE /opt/ytzero/sabr/LICENSES/TypeType-Server.LICENSE
+COPY --from=sabr-token-source /token/LICENSE /opt/ytzero/sabr/LICENSES/TypeType-Token.LICENSE
+COPY --from=sabr-token-source /token/THIRD_PARTY_NOTICES.md /token/LICENSES /opt/ytzero/sabr/LICENSES/TypeType-Token/
 # After the install, so python3 is there to run it, and after its own stage so
 # a fresh binary does not cost the install its cache.
 COPY --from=ytdlp /yt-dlp /usr/local/bin/yt-dlp

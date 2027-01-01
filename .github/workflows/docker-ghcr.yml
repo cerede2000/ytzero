@@ -11,6 +11,7 @@ on:
     paths:
       - "app/**"
       - "ui/**"
+      - "sabr/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/docker-ghcr.yml"

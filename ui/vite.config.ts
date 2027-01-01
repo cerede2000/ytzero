@@ -1,14 +1,20 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    // Vendored SABR engine; only ever reached through a dynamic import.
+    alias: { "@typetype/mse": fileURLToPath(new URL("./vendor/typetype-mse/src/index.ts", import.meta.url)) },
+  },
   build: {
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "react";
           if (id.includes("node_modules/lucide-react")) return "lucide";
+          if (id.includes("/vendor/typetype-mse/")) return "typetype-mse";
         },
       },
     },

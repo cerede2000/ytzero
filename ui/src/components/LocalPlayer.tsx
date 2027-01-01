@@ -29,6 +29,8 @@ import {
 import { useVideoHlsSource } from "./useVideoHlsSource";
 import { useDirectStreamChoice } from "./useDirectStreamChoice";
 import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
+import { useSabrSource, type SabrRequest } from "./useSabrSource";
+import { fallbackSource, isAutoplayRefusal, playOrMute } from "../sabrFallback";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
@@ -121,6 +123,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   live?: boolean;
   /** HLS transport also supports direct playback without a background download. */
   hls?: boolean;
+  /** Play through SABR first; the direct HLS stream, then `src`, take over when that cannot play. */
+  sabr?: SabrRequest;
   liveLabel?: string;
   durationSeconds?: number;
   onError?: () => void;
@@ -168,7 +172,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   subtitleStyle,
   onSubtitleSizeChange,
   live = false,
-  hls = live,
+  hls: hlsRequested = live,
+  sabr: sabrRequest,
   liveLabel,
   durationSeconds,
   onError,
@@ -182,7 +187,6 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const { t } = useI18n();
   const [incompatibleSource, setIncompatibleSource] = useState<{ src: string; position: number; playing: boolean } | null>(null);
   const compatibility = incompatibleSource?.src === src && compatibilitySrc ? incompatibleSource : null;
-  const playbackSrc = compatibility ? compatibilitySrc! : src;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   useMediaRelease(videoRef);
@@ -216,17 +220,31 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     return Number.isFinite(raw) && raw >= 0 && raw <= 1 && localStorage.getItem(VOLUME_KEY) !== null ? raw : 1;
   });
   const { forceMute, isViewerChoice } = useForcedAutoplayMute(videoRef, setMuted);
+  const sabr = useSabrSource({
+    request: sabrRequest,
+    videoId,
+    mediaRef: videoRef,
+    startSeconds,
+    autoplay: autoplay && !transportLocked,
+    forceMute,
+    onBusy: setBuffering,
+    onFallback: () => { switchingRef.current = true; setBuffering(true); },
+  });
+  const { transport } = sabr;
+  const source = fallbackSource(sabr.stage, { src, hls: hlsRequested, hlsSrc: videoId ? api.directHlsUrl(videoId) : src });
+  const hls = source.hls;
+  const playbackSrc = compatibility ? compatibilitySrc! : source.src;
   // The gear's Quality and Audio track only exist for direct HLS streams.
   const directStream = hls && !live && Boolean(videoId);
   const streamChoice = useDirectStreamChoice({
     enabled: directStream,
     mediaRef: videoRef,
     src: playbackSrc,
-    startSeconds,
+    startSeconds: sabr.handoff?.position ?? startSeconds,
     videoId,
     onSwitch: () => { switchingRef.current = true; setBuffering(true); },
   });
-  const { endsAt: sleepEndsAt, atEnd: sleepAtEnd, set: setSleep } = useSleepTimer(() => videoRef.current?.pause());
+  const { endsAt: sleepEndsAt, atEnd: sleepAtEnd, set: setSleep } = useSleepTimer(transport.pause);
 
   // Stable volume / Voice boost need the sound to be same-origin and not played by
   // the browser's native HLS pipeline, which Web Audio cannot tap.
@@ -452,12 +470,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
 
   useImperativeHandle(ref, () => ({
     seekTo: (seconds: number) => {
-      const v = videoRef.current;
-      if (!v) return;
-      v.currentTime = Math.max(0, seconds);
+      if (!videoRef.current) return;
+      transport.seekMedia(Math.max(0, seconds));
       endedRef.current = false;
     },
-    getCurrentTime: () => videoRef.current?.currentTime ?? 0,
+    getCurrentTime: () => transport.mediaTime(),
     getDuration: () => {
       const d = videoRef.current?.duration;
       return Number.isFinite(d) ? (d as number) : 0;
@@ -475,17 +492,18 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       const v = videoRef.current;
       if (v && Number.isFinite(rate) && rate > 0) v.playbackRate = rate;
     },
-    pauseVideo: () => videoRef.current?.pause(),
+    pauseVideo: () => transport.pause(),
     playVideo: () => {
       const video = videoRef.current;
       if (!video) return;
-      video.play().catch(() => {
+      transport.play().catch((error: unknown) => {
+        if (sabr.stage && !isAutoplayRefusal(error)) return;
         forceMute(video);
         video.play().catch(() => {});
       });
     },
-    destroy: () => videoRef.current?.pause(),
-  }), [forceMute]);
+    destroy: () => transport.pause(),
+  }), [forceMute, sabr.stage, transport]);
 
   // Initial position, rate and volume once metadata is in.
   const onLoadedMetadata = () => {
@@ -493,12 +511,21 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     if (!v) return;
     setDuration(Number.isFinite(v.duration) ? v.duration : 0);
     setResolution(v.videoHeight || 0);
-    const initialPosition = compatibility?.position ?? startSeconds;
-    if (!hls && initialPosition > 0 && initialPosition < v.duration - 5) v.currentTime = initialPosition;
+    // SABR and the HLS fallback place and start their own playback, and load metadata again on a format switch.
+    const handoff = sabr.active || sabr.stage === "hls" ? null : transport.takeResume();
+    const initialPosition = handoff?.position ?? compatibility?.position ?? startSeconds;
+    if (!hls && !sabr.active && initialPosition > 0 && initialPosition < v.duration - (handoff ? 0 : 5)) v.currentTime = initialPosition;
     v.playbackRate = playbackRate;
     enforceLocalPlayerVolume(v, mediaVolume);
     v.muted = muted;
+    if (sabr.active) return;
     setBuffering(false);
+    if (sabr.stage === "hls") return;
+    if (handoff) {
+      if (!handoff.playing) v.pause();
+      else void playOrMute(v, () => forceMute(v));
+      return;
+    }
     // When a finished download hands playback over from the direct stream, this
     // element is freshly (re)mounted and the `autoplay` attribute is often
     // ignored on mobile. Retry playback explicitly using the still-recent user
@@ -513,23 +540,27 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   // actually plays; the first click or key press gives the sound back. After a
   // quality or audio switch the stream continues as it was: playing or paused.
   const tryStreamAutoplay = useCallback(() => {
-    const resume = streamChoice.resumeRef.current;
+    const resume = streamChoice.resumeRef.current ?? transport.peekResume();
     if (resume ? !resume.playing : !autoplay) return;
     const v = videoRef.current;
     if (!v) return;
+    if (sabr.stage) return void playOrMute(v, () => forceMute(v));
     v.play().catch(() => {
       forceMute(v);
       v.play().catch(() => {});
     });
-  }, [autoplay, forceMute, streamChoice.resumeRef]);
+  }, [autoplay, forceMute, sabr.stage, streamChoice.resumeRef, transport]);
 
   useVideoHlsSource({
     active: hls,
-    durationSeconds,
+    detached: sabr.active,
+    // A hand-over near the end continues there instead of starting the video over.
+    durationSeconds: sabr.stage ? undefined : durationSeconds,
     mediaRef: videoRef,
     onFatalError: () => {
       // A quality or audio track that fails to play falls back to the default stream first.
       if (streamChoice.recoverFromFatal()) return;
+      if (sabr.stage === "hls") return sabr.hlsFailed({ position: currentTime > 0 ? currentTime : sabr.handoff?.position ?? startSeconds, playing });
       onError?.();
     },
     onReady: tryStreamAutoplay,
@@ -583,12 +614,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       showControls();
       return;
     }
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused || v.ended) v.play().catch(() => {});
-    else v.pause();
+    if (!videoRef.current) return;
+    if (transport.isPaused()) transport.play().catch(() => {});
+    else transport.pause();
     showControls();
-  }, [showControls, transportLocked]);
+  }, [showControls, transport, transportLocked]);
 
   const seekBy = useCallback((delta: number) => {
     if (transportLocked) {
@@ -597,9 +627,9 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     }
     const v = videoRef.current;
     if (!v) return;
-    v.currentTime = Math.min(Math.max(0, v.currentTime + delta), v.duration || Infinity);
+    transport.seekMedia(Math.min(Math.max(0, transport.mediaTime() + delta), v.duration || Infinity));
     showControls();
-  }, [showControls, transportLocked]);
+  }, [showControls, transport, transportLocked]);
 
   const toggleFullscreen = useCallback(() => {
     const el = fullscreenRef?.current ?? rootRef.current;
@@ -814,14 +844,14 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       else if (matches("seekForward10", e)) { e.preventDefault(); seekBy(10); onShortcut?.("forward", 10); }
       else if (matches("seekBack", e)) { e.preventDefault(); seekBy(-keyboardSeekSeconds); onShortcut?.("back", keyboardSeekSeconds); }
       else if (matches("seekForward", e)) { e.preventDefault(); seekBy(keyboardSeekSeconds); onShortcut?.("forward", keyboardSeekSeconds); }
-      else if (matches("previousFrame", e) || matches("nextFrame", e)) { const v = videoRef.current; if (v?.paused) { e.preventDefault(); v.currentTime = Math.max(0, v.currentTime + (matches("previousFrame", e) ? -1 : 1) / frameRate); showControls(); } }
-      else if (matches("previousChapter", e) || matches("nextChapter", e)) { const v = videoRef.current; if (v && chapters.length) { e.preventDefault(); const starts = chapters.map((chapter) => chapter.start); const target = matches("previousChapter", e) ? [...starts].reverse().find((start) => start < v.currentTime - 1) ?? 0 : starts.find((start) => start > v.currentTime + 1); if (target != null) v.currentTime = target; showControls(); } }
+      else if (matches("previousFrame", e) || matches("nextFrame", e)) { const v = videoRef.current; if (v?.paused) { e.preventDefault(); transport.seekMedia(Math.max(0, transport.mediaTime() + (matches("previousFrame", e) ? -1 : 1) / frameRate)); showControls(); } }
+      else if (matches("previousChapter", e) || matches("nextChapter", e)) { const v = videoRef.current; if (v && chapters.length) { e.preventDefault(); const starts = chapters.map((chapter) => chapter.start); const now = transport.mediaTime(); const target = matches("previousChapter", e) ? [...starts].reverse().find((start) => start < now - 1) ?? 0 : starts.find((start) => start > now + 1); if (target != null) transport.seekMedia(target); showControls(); } }
       else if (matches("volumeUp", e) || matches("volumeDown", e)) { e.preventDefault(); const up = matches("volumeUp", e); setVolume((current) => { const next = Math.min(1, Math.max(0, current + (up ? .05 : -.05))); if (next > 0) setMuted(false); return next; }); onShortcut?.(up ? "volumeUp" : "volumeDown"); showControls(); }
       else if (matches("toggleMute", e)) { e.preventDefault(); if (!e.repeat) { const nextMuted = !muted; setMuted(nextMuted); onShortcut?.(nextMuted ? "mute" : "unmute"); showControls(); } }
       else if (matches("screenshot", e)) { e.preventDefault(); if (!e.repeat) void takeScreenshot(); }
       else if (matches("toggleFullscreen", e)) { e.preventDefault(); if (!e.repeat) toggleFullscreen(); }
       else if (matches("togglePictureInPicture", e)) { e.preventDefault(); if (!e.repeat) togglePip(); }
-      else if (matches("seekPercent", e) && /^Digit[0-9]$/.test(e.code)) { e.preventDefault(); const v = videoRef.current; const dur = v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (live && durationSeconds ? durationSeconds : 0); if (v && dur) v.currentTime = (Number(e.code.slice(-1)) / 10) * dur; showControls(); }
+      else if (matches("seekPercent", e) && /^Digit[0-9]$/.test(e.code)) { e.preventDefault(); const v = videoRef.current; const dur = v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (live && durationSeconds ? durationSeconds : 0); if (v && dur) transport.seekMedia((Number(e.code.slice(-1)) / 10) * dur); showControls(); }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (!matches("temporaryBoost", e)) return;
@@ -851,7 +881,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       }
       spaceHoldActiveRef.current = false;
     };
-  }, [togglePlay, seekBy, showControls, playbackRate, keyboardSeekSeconds, keyboardShortcuts, frameRate, subStyle.size, onSubtitleSizeChange, subLang, subs, ccDefaultLang, videoId, takeScreenshot, muted, onShortcut, transportLocked, chapters, live, durationSeconds, toggleFullscreen, togglePip]);
+  }, [togglePlay, seekBy, showControls, playbackRate, keyboardSeekSeconds, keyboardShortcuts, frameRate, subStyle.size, onSubtitleSizeChange, subLang, subs, ccDefaultLang, videoId, takeScreenshot, muted, onShortcut, transportLocked, chapters, live, durationSeconds, toggleFullscreen, togglePip, transport]);
 
   // Media Session: system-level controls (keyboard media keys, lock screen).
   useEffect(() => {
@@ -862,11 +892,12 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         artist: channelTitle ?? "",
         artwork: artworkUrl ? [{ src: artworkUrl, sizes: "480x360", type: "image/jpeg" }] : [],
       });
-      navigator.mediaSession.setActionHandler("play", transportLocked ? () => {} : () => videoRef.current?.play().catch(() => {}));
-      navigator.mediaSession.setActionHandler("pause", transportLocked ? () => {} : () => videoRef.current?.pause());
+      navigator.mediaSession.setActionHandler("play", transportLocked ? () => {} : () => transport.play().catch(() => {}));
+      navigator.mediaSession.setActionHandler("pause", transportLocked ? () => {} : () => transport.pause());
       navigator.mediaSession.setActionHandler("seekbackward", transportLocked ? () => {} : () => seekBy(-10));
       navigator.mediaSession.setActionHandler("seekforward", transportLocked ? () => {} : () => seekBy(10));
-      navigator.mediaSession.setActionHandler("seekto", transportLocked ? () => {} : null);
+      // The browser's own seek would move the element behind the SABR player's back.
+      navigator.mediaSession.setActionHandler("seekto", transportLocked ? () => {} : sabr.active ? (details) => transport.seekMedia(details.seekTime ?? 0) : null);
       navigator.mediaSession.setActionHandler("nexttrack", transportLocked ? () => {} : onNext ?? null);
       navigator.mediaSession.setActionHandler("previoustrack", transportLocked ? () => {} : onPrevious ?? null);
       navigator.mediaSession.setActionHandler("stop", transportLocked ? () => {} : null);
@@ -879,7 +910,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         }
       } catch {}
     };
-  }, [title, channelTitle, artworkUrl, seekBy, transportLocked, onNext, onPrevious]);
+  }, [title, channelTitle, artworkUrl, seekBy, transportLocked, onNext, onPrevious, sabr.active, transport]);
 
   const updateBuffered = () => {
     const v = videoRef.current;
@@ -906,7 +937,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (live && durationSeconds ? durationSeconds : 0);
     if (!Number.isFinite(dur) || dur <= 0) return;
     const time = barFraction(clientX) * dur;
-    v.currentTime = time;
+    transport.seekMedia(time);
     setCurrentTime(time);
   };
 
@@ -1003,9 +1034,9 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         tabIndex={-1}
         className="lp-video"
         aria-label={title}
-        src={hls ? undefined : playbackSrc}
+        src={hls || sabr.active ? undefined : playbackSrc}
         poster={poster}
-        autoPlay={autoplay || compatibility?.playing}
+        autoPlay={sabr.active || sabr.stage === "hls" ? false : sabr.handoff ? sabr.handoff.playing : autoplay || compatibility?.playing}
         playsInline
         aria-disabled={transportLocked || undefined}
         onPointerUp={onVideoPointerUp}
@@ -1017,13 +1048,21 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         onPause={() => { setPlaying(false); setControlsVisible(true); }}
         onWaiting={() => setBuffering(true)}
         onPlaying={() => setBuffering(false)}
-        onCanPlay={() => { switchingRef.current = false; setBuffering(false); }}
+        onCanPlay={(e) => {
+          switchingRef.current = false;
+          setBuffering(false);
+          // The viewer may have seeked or paused while the HLS fallback was loading.
+          const wanted = sabr.stage === "hls" ? transport.takeResume() : null;
+          if (!wanted) return;
+          if (Math.abs(wanted.position - (sabr.handoff?.position ?? wanted.position)) > 0.5) e.currentTarget.currentTime = wanted.position;
+          if (!wanted.playing) e.currentTarget.pause();
+        }}
         onTimeUpdate={(e) => {
           // The custom slider is the source of truth. In particular, preserve
           // it across Firefox seeks/media transitions near the end of a file.
           enforceLocalPlayerVolume(e.currentTarget, mediaVolume);
           if (switchingRef.current) return;
-          setCurrentTime(e.currentTarget.currentTime);
+          setCurrentTime(transport.mediaTime());
           updateBuffered();
         }}
         onVolumeChange={(e) => enforceLocalPlayerVolume(e.currentTarget, mediaVolume)}
@@ -1037,7 +1076,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           onEnded?.();
         }}
         onError={(event) => {
-          if (hls) return;
+          // While SABR owns the element its errors are its own to answer; `onError` is about `src`.
+          if (hls || sabr.active) return;
           const code = event.currentTarget.error?.code;
           if (compatibilitySrc && playbackSrc !== compatibilitySrc && (code === 3 || code === 4)) {
             setIncompatibleSource({ src, position: currentTime > 0 ? currentTime : startSeconds, playing });
@@ -1175,7 +1215,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           />
           <Suspense fallback={<div className="lp-sub-menu-wrap"><button type="button" className="lp-btn lp-settings-trigger" aria-label={t("playerSettings")} aria-disabled="true"><Settings size={19} /></button></div>}>
           <PlayerSettingsMenu
-            quality={directStream ? {
+            quality={sabr.menu?.quality ?? (directStream ? {
               loading: streamChoice.loading,
               rows: streamChoice.rows,
               active: activeQuality(streamChoice.options, streamChoice.choice),
@@ -1185,8 +1225,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
               canChooseCodec: streamChoice.canChooseCodec,
               onSelect: (quality) => streamChoice.choose({ quality: quality?.id ?? null }),
               onPreferAv1: streamChoice.setPreferAv1,
-            } : undefined}
-            audio={directStream && streamChoice.options && streamChoice.options.audioTracks.length > 1 ? {
+            } : undefined)}
+            audio={sabr.menu ? sabr.menu.audio : directStream && streamChoice.options && streamChoice.options.audioTracks.length > 1 ? {
               tracks: streamChoice.options.audioTracks,
               selected: activeAudioTrack(streamChoice.options, streamChoice.choice),
               onSelect: (track) => streamChoice.choose({ audio: track.default ? null : track.id }),

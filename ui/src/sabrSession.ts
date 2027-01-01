@@ -1,0 +1,332 @@
+import type { DirectAudioTrack, DirectQuality } from "./playerQuality";
+import { SABR_START_DEADLINE_MS, type SabrResume } from "./sabrDeferred";
+import type { SabrEngine, SabrEngineFactory } from "./sabrEngine";
+import { buildSabrMenu, type SabrMenu, type SabrOptions } from "./sabrFormats";
+
+/** What the gear menu shows for this session. */
+export interface SabrView {
+  rows: DirectQuality[];
+  active: DirectQuality | null;
+  /** The viewer has not picked a row. */
+  auto: boolean;
+  autoQuality: DirectQuality | null;
+  preferAv1: boolean;
+  canChooseCodec: boolean;
+  audioTracks: DirectAudioTrack[];
+  selectedAudio: string | null;
+}
+
+export type SabrMedia = Pick<
+  HTMLVideoElement,
+  | "addEventListener" | "removeEventListener" | "getAttribute" | "setAttribute" | "removeAttribute"
+  | "buffered" | "currentTime" | "ended" | "paused" | "readyState" | "seeking"
+>;
+
+export interface SabrSessionEnvironment {
+  video: SabrMedia;
+  videoId: string;
+  endpoint: string;
+  start: SabrResume;
+  maxQuality?: string;
+  preferAv1: boolean;
+  canPlay: (mimeType: string) => boolean;
+  fetchOptions: (signal: AbortSignal) => Promise<SabrOptions>;
+  loadEngine: () => Promise<SabrEngineFactory>;
+  deleteSession: (sessionId: string) => void;
+  /** Autoplay with sound was refused. */
+  forceMute: () => void;
+  onView: (view: SabrView) => void;
+  /** A seek or a format switch is waiting for media, or no longer is. */
+  onBusy: (busy: boolean) => void;
+  /** Called at most once; the session is already torn down. */
+  onFallback: (resume: SabrResume) => void;
+  schedule?: (callback: () => void, delayMs: number) => () => void;
+  every?: (callback: () => void, delayMs: number) => () => void;
+}
+
+export type SabrSession = ReturnType<typeof createSabrSession>;
+
+function isAbort(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "AbortError";
+}
+
+/** Playback that is wanted and stands still this long, seeks and switches included, goes to the direct stream. */
+export const SABR_STALL_LIMIT_MS = 15_000;
+const STALL_TICK_MS = 1_000;
+
+function repeat(callback: () => void, delayMs: number): () => void {
+  const timer = setInterval(callback, delayMs);
+  return () => clearInterval(timer);
+}
+
+function scheduleTimeout(callback: () => void, delayMs: number): () => void {
+  const timer = setTimeout(callback, delayMs);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * One SABR playback on one element, from the options request to its end. Any
+ * refusal, fatal error or missed start deadline ends it and reports where the
+ * direct stream has to continue. It never retries.
+ */
+export function createSabrSession(env: SabrSessionEnvironment) {
+  const { video } = env;
+  const abort = new AbortController();
+  const sessions = new Set<string>();
+  const crossOrigin = video.getAttribute("crossorigin");
+  let phase: "starting" | "ready" | "done" = "starting";
+  let engine: SabrEngine | null = null;
+  let offError = () => {};
+  let intent = env.start.playing;
+  let position = env.start.position;
+  // A seek target the element has not reached yet.
+  let pending: number | null = null;
+  let seekSerial = 0;
+  let busy = 0;
+  // A seek and a format switch are never sent together: the player would drop one of them.
+  let seeking = 0;
+  let switching = false;
+  let queuedSeek: number | null = null;
+  let hasData = false;
+  // Counted in ticks, so that a machine waking up from sleep is not a stall.
+  let stalledMs = 0;
+  let lastTime = 0;
+  let options: SabrOptions | null = null;
+  let menu: SabrMenu | null = null;
+  let preferAv1 = env.preferAv1;
+  const choice: { resolution: number | null; audio: string | null } = { resolution: null, audio: null };
+  let applied = "";
+
+  const time = () => pending ?? (video.readyState > 0 && video.currentTime > 0 ? video.currentTime : position);
+
+  const onPlay = () => { if (phase === "ready") intent = true; };
+  // The engine pauses the element itself while it moves or switches formats; those are not the viewer's pauses.
+  const onPause = () => {
+    if (phase !== "ready" || busy > 0 || video.ended || video.seeking || !engine || engine.isApplyingTransientMediaState()) return;
+    const { state } = engine.snapshot();
+    if (state !== "seeking" && state !== "loading") intent = false;
+  };
+  const onEnded = () => { intent = false; };
+  const onTimeUpdate = () => { if (pending === null && video.readyState > 0 && video.currentTime > 0) position = video.currentTime; };
+  const onCanPlay = () => {
+    hasData = true;
+    if (phase === "starting") cancelDeadline();
+  };
+  const listeners = [["play", onPlay], ["pause", onPause], ["ended", onEnded], ["timeupdate", onTimeUpdate], ["canplay", onCanPlay]] as const;
+  for (const [type, listener] of listeners) video.addEventListener(type, listener);
+
+  const release = (sessionId: string | null | undefined) => {
+    if (!sessionId) return;
+    sessions.delete(sessionId);
+    env.deleteSession(sessionId);
+  };
+  const onSession = (sessionId: string) => {
+    if (phase === "done") env.deleteSession(sessionId);
+    else sessions.add(sessionId);
+  };
+
+  function close(): SabrResume {
+    const resume = { position: time(), playing: !video.ended && intent };
+    if (phase === "done") return resume;
+    phase = "done";
+    cancelDeadline();
+    cancelStallWatch();
+    abort.abort();
+    for (const [type, listener] of listeners) video.removeEventListener(type, listener);
+    offError();
+    const last = engine?.snapshot().sessionId;
+    engine?.destroy();
+    engine = null;
+    if (last) sessions.add(last);
+    for (const sessionId of [...sessions]) release(sessionId);
+    // The player asks for CORS on the element; the direct stream must load as it did before.
+    if (crossOrigin === null) video.removeAttribute("crossorigin");
+    else video.setAttribute("crossorigin", crossOrigin);
+    return resume;
+  }
+
+  function fail(): void {
+    if (phase === "done") return;
+    env.onFallback(close());
+  }
+  const failUnlessAborted = (error: unknown) => { if (!isAbort(error)) fail(); };
+  const cancelDeadline = (env.schedule ?? scheduleTimeout)(fail, SABR_START_DEADLINE_MS);
+  const cancelStallWatch = (env.every ?? repeat)(() => {
+    const advanced = !video.paused && !video.seeking && video.currentTime !== lastTime;
+    lastTime = video.currentTime;
+    // Before the first data the start deadline is the one watching.
+    const watched = (phase === "ready" || hasData) && intent && !video.ended;
+    stalledMs = watched && !advanced ? stalledMs + STALL_TICK_MS : 0;
+    if (stalledMs >= SABR_STALL_LIMIT_MS) fail();
+  }, STALL_TICK_MS);
+
+  const activeRow = () => menu?.rows.find((row) => row.resolution === choice.resolution) ?? menu?.defaultQuality ?? null;
+  const selectedAudio = () => (choice.audio ? menu?.audioByTrack.get(choice.audio) : undefined) ?? menu?.defaultAudio;
+  const formats = () => {
+    const row = activeRow();
+    const audio = selectedAudio();
+    return row && audio ? { videoItag: Number(row.id), audioItag: audio.itag, audioTrackId: audio.trackId } : null;
+  };
+
+  function publish(): void {
+    if (!menu) return;
+    env.onView({
+      rows: menu.rows,
+      active: activeRow(),
+      auto: choice.resolution === null,
+      autoQuality: menu.defaultQuality,
+      preferAv1,
+      canChooseCodec: menu.canChooseCodec,
+      audioTracks: menu.audioTracks,
+      selectedAudio: menu.audioTracks.length ? menu.audioTracks.find((track) => menu!.audioByTrack.get(track.id) === selectedAudio())?.id ?? null : null,
+    });
+  }
+
+  // Counted as busy before the player is called, so that its own pause is not taken for the viewer's.
+  function waitFor(start: () => Promise<void>, settled: () => void = () => {}): void {
+    busy++;
+    start().catch(failUnlessAborted).finally(() => {
+      busy--;
+      settled();
+      if (busy === 0 && phase === "ready") env.onBusy(false);
+    });
+  }
+
+  function applyFormats(): void {
+    const next = formats();
+    if (phase !== "ready" || !engine || switching || seeking > 0 || !next || JSON.stringify(next) === applied) return;
+    const previous = applied;
+    const attempted = JSON.stringify(next);
+    applied = attempted;
+    switching = true;
+    env.onBusy(true);
+    const owner = engine;
+    waitFor(
+      // A switch the player abandoned was not applied, and may be asked for again.
+      () => owner.setQuality(next).catch((error: unknown) => { applied = previous; throw error; }),
+      () => {
+        switching = false;
+        if (queuedSeek !== null) sendSeek(queuedSeek);
+        else if (JSON.stringify(formats()) !== attempted) applyFormats();
+      },
+    );
+  }
+
+  /** Seeks may overlap each other: the player itself keeps the last one. */
+  function sendSeek(target: number): void {
+    const owner = engine;
+    if (phase === "done" || !owner) return;
+    const serial = seekSerial;
+    queuedSeek = null;
+    seeking++;
+    waitFor(() => owner.seek(Math.round(target * 1000)), () => {
+      seeking--;
+      if (serial === seekSerial) pending = null;
+      applyFormats();
+    });
+  }
+
+  function play(): void {
+    intent = true;
+    engine?.play().catch(() => {});
+  }
+
+  function pause(): void {
+    intent = false;
+    engine?.pause();
+  }
+
+  function isBuffered(seconds: number): boolean {
+    for (let index = 0; index < video.buffered.length; index++) {
+      if (seconds >= video.buffered.start(index) && seconds < video.buffered.end(index)) return true;
+    }
+    return false;
+  }
+
+  function seek(seconds: number): void {
+    if (phase === "done" || !Number.isFinite(seconds)) return;
+    const end = options ? options.durationMs / 1000 - 0.5 : Infinity;
+    const target = Math.max(0, Math.min(seconds, end));
+    position = target;
+    pending = target;
+    if (!engine) return;
+    seekSerial++;
+    if (phase === "ready" && !isBuffered(target)) env.onBusy(true);
+    if (switching) queuedSeek = target;
+    else sendSeek(target);
+  }
+
+  // Autoplay refused: as on the direct stream, start muted; the first interaction gives the sound back.
+  function startOrMute(): void {
+    engine?.play().catch((error: unknown) => {
+      if ((error as { name?: unknown } | null)?.name !== "NotAllowedError") return failUnlessAborted(error);
+      env.forceMute();
+      engine?.play().catch(() => { intent = false; });
+    });
+  }
+
+  // Asked through a function: any await may have closed the session meanwhile.
+  const closed = () => phase === "done";
+
+  async function run(): Promise<void> {
+    const found = await env.fetchOptions(abort.signal);
+    if (closed()) return;
+    menu = found.isLive ? null : buildSabrMenu(found, { preferAv1, maxQuality: env.maxQuality, canPlay: env.canPlay });
+    if (!menu) return fail();
+    options = found;
+    publish();
+    const factory = await env.loadEngine();
+    if (closed()) return;
+    // As for a file: a saved position in the last seconds starts the video over.
+    const startAt = position < found.durationMs / 1000 - 5 ? position : 0;
+    position = startAt;
+    pending = null;
+    const first = formats()!;
+    applied = JSON.stringify(first);
+    engine = factory({ ...first, endpoint: env.endpoint, videoId: env.videoId, isLive: false, startTimeMs: Math.round(startAt * 1000) }, onSession);
+    offError = engine.on("error", fail);
+    const load = engine.load();
+    // Before the session exists this only records that playback is wanted.
+    if (intent) engine.play().catch(() => {});
+    await load;
+    if (closed()) return;
+    phase = "ready";
+    cancelDeadline();
+    if (!intent && !video.paused) engine.pause();
+    else if (intent && video.paused && !video.ended) startOrMute();
+    // A seek made while loading is the player's to finish; formats picked meanwhile are applied now.
+    applyFormats();
+    if (busy === 0) env.onBusy(false);
+  }
+
+  void run().catch(fail);
+
+  return {
+    close,
+    fail,
+    play,
+    pause,
+    seek,
+    time,
+    /** Whether pressing play/pause should play. */
+    get paused() {
+      return !intent || (phase === "ready" && busy === 0 && video.paused);
+    },
+    selectQuality(row: DirectQuality | null) {
+      choice.resolution = row?.resolution ?? null;
+      publish();
+      applyFormats();
+    },
+    selectAudio(trackId: string) {
+      choice.audio = trackId;
+      publish();
+      applyFormats();
+    },
+    setPreferAv1(on: boolean) {
+      preferAv1 = on;
+      menu = options ? buildSabrMenu(options, { preferAv1, maxQuality: env.maxQuality, canPlay: env.canPlay }) : menu;
+      publish();
+      applyFormats();
+    },
+  };
+}

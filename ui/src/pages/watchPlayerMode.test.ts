@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { embedKnownToRefuse, resolvePlayerKind, shouldLatchCompletedDownload, youtubeEmbedMounted } from "./watchPlayerMode";
+import { defaultWatchSource, embedKnownToRefuse, resolvePlayerKind, sabrRequest, shouldLatchCompletedDownload, youtubeEmbedMounted } from "./watchPlayerMode";
 
 const base = {
   hasVideo: true,
@@ -199,5 +199,24 @@ describe("youtubeEmbedMounted", () => {
       expect(youtubeEmbedMounted({ ...mounted, playerKind })).toBe(false);
       expect(youtubeEmbedMounted({ ...mounted, playerKind, playerTargetId: null })).toBe(true);
     }
+  });
+});
+
+describe("SABR as the default player", () => {
+  const asked = { setting: "sabr", liveStatus: "none", transportLocked: false, quality: "hd720" };
+
+  test("is the stream player to the rest of the page, and older values keep their meaning", () => {
+    expect(defaultWatchSource("sabr")).toBe("stream");
+    expect(defaultWatchSource("stream")).toBe("stream");
+    expect(defaultWatchSource("youtube")).toBe("youtube");
+    expect(defaultWatchSource(undefined)).toBe("youtube");
+  });
+
+  test("is asked for only when chosen, off live and with free transport", () => {
+    expect(sabrRequest(asked)).toEqual({ maxQuality: "hd720" });
+    expect(sabrRequest({ ...asked, setting: "stream" })).toBe(undefined);
+    expect(sabrRequest({ ...asked, liveStatus: "live" })).toBe(undefined);
+    expect(sabrRequest({ ...asked, liveStatus: "upcoming" })).toBe(undefined);
+    expect(sabrRequest({ ...asked, transportLocked: true })).toBe(undefined);
   });
 });

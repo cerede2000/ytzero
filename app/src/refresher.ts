@@ -418,7 +418,6 @@ async function storeChannelFeed(channelId: string, feed: ChannelFeed): Promise<{
       log.info("video.added", { source: "rss", channelId, videoId: v.videoId, title: v.title, publishedAt: v.publishedAt });
     }
   }
-<<<<<<< HEAD
   const markRssShort = database.prepare("UPDATE videos SET is_short = 1, short_check_next_attempt_at = NULL WHERE video_id = ? AND COALESCE(is_short, 0) = 0");
   for (const v of feed.videos) {
     if (v.isShort && (await markRssShort.run(v.videoId)).changes > 0) log.info("video.short_checked", { videoId: v.videoId, isShort: true, source: "rss" });
@@ -457,43 +456,6 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
     );
     if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
   });
-=======
-  /*
-   * A video that has just arrived is listed under the title its uploader
-   * wrote, because that is all the feed carries. The channel page is read in
-   * the language this library is kept in and knows the title a reader here
-   * should see — so when something new came in, it is worth the one request
-   * that fetches it, and the titles of everything else the page lists come
-   * back with it.
-   *
-   * Only when something arrived: a channel that added nothing has nothing to
-   * relabel, and asking anyway would be a request every quarter of an hour per
-   * followed channel, for ever.
-   */
-  if (added > 0) {
-    try {
-      const listed = await fetchChannelVideos(channelId, userId);
-      const rows = await database.prepare(
-        `SELECT video_id, title FROM videos WHERE channel_id = ? AND video_id IN (${feed.videos.map(() => "?").join(",") || "NULL"})`
-      ).all(channelId, ...feed.videos.map((video) => video.videoId)) as { video_id: string; title: string }[];
-      const relabel = database.prepare("UPDATE videos SET title = ? WHERE video_id = ?");
-      const updates = localisedTitleUpdates(listed, rows);
-      for (const update of updates) await relabel.run(update.title, update.videoId);
-      if (updates.length) log.info("channel.titles_localised", { channelId, relabelled: updates.length });
-    } catch (error) {
-      if (isYouTubeRateLimitError(error)) throw error;
-      // The full sync reads the same page and will do it then: a title in the
-      // wrong language is worth one attempt, not a failed refresh.
-      log.warn("channel.title_localisation_failed", { channelId, error: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  const availability = await syncChannelVideoAvailability(
-    channelId,
-    new Set(feed.videos.map((video) => video.videoId)),
-  );
-  if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
 
   const missingDuration = await database.prepare(
     `SELECT 1 FROM videos

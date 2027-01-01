@@ -316,12 +316,9 @@ export const api = {
   pinDownload: (id: string, pinned: boolean, profileId?: number) =>
     http<{ ok: true; download: VideoDownload | null }>(`/videos/${id}/download/pin${profileId ? `?profile_id=${profileId}` : ""}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   streamUrl: (id: string) => `/api/videos/${id}/stream`,
-<<<<<<< HEAD
   /** `{ preparing: true }` while the server is still making the previews: ask again later. */
   videoTrickplay: (id: string) => http<TrickplayInfo | { preparing: true }>(`/videos/${id}/trickplay`),
   directStreamUrl: (id: string) => `/api/videos/${id}/direct-stream`,
-=======
->>>>>>> 4cf3c436 (Hand back the two layers upstream now carries itself)
   directHlsUrl: (id: string) => `/api/videos/${id}/direct-hls/index.m3u8`,
   hlsUrl: (id: string) => `/api/videos/${id}/hls/index.m3u8`,
   audioUrl: (id: string) => `/api/videos/${id}/audio`,
@@ -577,13 +574,10 @@ export const api = {
     http<{ playlist: UserPlaylist }>("/playlists/from-session-queue", { method: "POST", body: JSON.stringify(p) }),
   // The whole order, not a move: a move only means something against the list
   // the reader was looking at, and that list can have changed in another tab.
-<<<<<<< HEAD
   reorderUserPlaylist: (id: number, videoIds: string[]) =>
     http<{ video_ids: string[] }>(`/playlists/${id}/order`, { method: "PUT", body: JSON.stringify({ video_ids: videoIds }) }),
   updateUserPlaylist: (id: number, p: Partial<Pick<UserPlaylist, "name" | "icon" | "sort_order" | "offline_policy" | "download_quality" | "video_sort">>) =>
-=======
   updateUserPlaylist: (id: number, p: Partial<Pick<UserPlaylist, "name" | "icon" | "sort_order" | "offline_policy" | "download_quality">>) =>
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
     http<{ playlist: UserPlaylist }>(`/playlists/${id}`, { method: "PUT", body: JSON.stringify(p) }),
   deleteUserPlaylist: (id: number) => http(`/playlists/${id}`, { method: "DELETE" }),
   /** Without `sort` the playlist's saved order applies. */

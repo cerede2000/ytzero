@@ -5,7 +5,8 @@ export interface DirectQuality {
   /** The picture's short side: a portrait 1080x1920 video is "1080p". */
   resolution: number;
   fps: number;
-  codec: "avc1" | "av01";
+  /** The direct HLS route only sends the first and the last; SABR playback adds VP9. */
+  codec: "avc1" | "vp9" | "av01";
   /** Full codec string, to ask the browser whether it decodes exactly this profile. */
   codecs: string;
 }

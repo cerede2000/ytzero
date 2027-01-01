@@ -13,4 +13,8 @@ services:
       - VIDEO_MAINTENANCE_MAX_AGE_DAYS=90
       - DB_PATH=/data/db/ytzero.db
       - IMG_CACHE_DIR=/data/imgcache
+      # Anonymous SABR playback (docs/sabr-playback.md). Also uncomment shm_size and init below.
+      # - SABR_ENABLED=1
+    # shm_size: 1gb
+    # init: true
     restart: unless-stopped

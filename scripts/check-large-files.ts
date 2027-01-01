@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 
 const lineLimits: Record<string, number> = {
-<<<<<<< HEAD
   "app/src/routes.ts": 546,
   "app/src/routes/authRoutes.ts": 521,
   "app/src/routes/backupRoutes.ts": 147,
@@ -26,14 +25,9 @@ const lineLimits: Record<string, number> = {
   "app/src/routes/userPlaylistRoutes.ts": 199,
   "app/src/routes/videoActionRoutes.ts": 190,
   "app/src/routes/videoRoutes.ts": 514,
->>>>>>> 166d6fb (Move the line ratchet up to where this branch actually sits)
   "app/src/routes/videoRoutes.ts": 513,
->>>>>>> 2126885 (Move the line ratchet up to where this branch actually sits)
->>>>>>> c9c55d4 (Take the video out of the answer we already paid for, as well as the audio)
   "app/src/routes/videoRoutes.ts": 513,
->>>>>>> f4374ef (Stop charging a video for a lookup nobody made)
   "app/src/videoRoutesSupport.ts": 133,
-=======
   "app/src/routes.ts": 473,
   "app/src/routes/authRoutes.ts": 462,
   "app/src/routes/backupRoutes.ts": 143,
@@ -56,20 +50,16 @@ const lineLimits: Record<string, number> = {
   "app/src/routes/videoActionRoutes.ts": 233,
   "app/src/routes/videoRoutes.ts": 609,
   "app/src/videoRoutesSupport.ts": 138,
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   "app/src/routeCache.ts": 11,
   "ui/src/App.tsx": 26,
   "ui/src/AppRoutes.tsx": 117,
   "ui/src/app-shell/AppBootstrap.tsx": 17,
-<<<<<<< HEAD
   "ui/src/app-shell/AppShell.tsx": 125,
   "ui/src/app-shell/AppSidebar.tsx": 100,
   "ui/src/app-shell/AppTopBar.tsx": 162,
-=======
   "ui/src/app-shell/AppShell.tsx": 119,
   "ui/src/app-shell/AppSidebar.tsx": 112,
   "ui/src/app-shell/AppTopBar.tsx": 157,
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   "ui/src/app-shell/SidebarPlaylists.tsx": 126,
   "ui/src/app-shell/SidebarSubscriptions.tsx": 86,
   "ui/src/app-shell/sidebarVisibility.ts": 30,
@@ -78,7 +68,6 @@ const lineLimits: Record<string, number> = {
   "ui/src/app-shell/useNavigationActivity.ts": 53,
   "ui/src/app-shell/usePluginRoutes.ts": 43,
   "ui/src/app-shell/useProfileSession.ts": 63,
-<<<<<<< HEAD
   "ui/src/pages/SettingsPage.tsx": 1347,
   "ui/src/pages/useSettingsPageController.tsx": 1625,
   "ui/src/components/settings/SettingsDisplayView.tsx": 781,
@@ -106,7 +95,6 @@ const lineLimits: Record<string, number> = {
   "app/src/db.ts": 685,
   "app/src/schema.sql": 788,
   "app/src/portableBackup.ts": 686,
-=======
   "ui/src/pages/SettingsPage.tsx": 1343,
   "ui/src/pages/useSettingsPageController.tsx": 1608,
   "ui/src/components/settings/SettingsDisplayView.tsx": 786,
@@ -134,7 +122,6 @@ const lineLimits: Record<string, number> = {
   "app/src/db.ts": 683,
   "app/src/schema.sql": 809,
   "app/src/portableBackup.ts": 668,
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   "app/src/portableArchive.ts": 76,
   "ui/src/pages/SettingsPage.css": 993,
 };

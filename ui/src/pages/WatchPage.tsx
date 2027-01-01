@@ -40,6 +40,7 @@ import { resolvePlaybackSpeeds } from "../../../shared/playbackSpeeds";
 import { formatPlaylistVideoCount, formatTimeAgo, formatViewsCount } from "../i18n";
 import TagChip from "../components/TagChip";
 import LocalPlayer from "../components/LocalPlayer";
+import { sabrRequest } from "./watchPlayerMode";
 import Popconfirm from "../components/Popconfirm";
 import PlaylistPicker from "../components/PlaylistPicker";
 import { formatVideoDuration, parseVideoDurationSeconds } from "../components/VideoCard";
@@ -369,7 +370,7 @@ export default function WatchPage() {
                   onError={exitStreaming} onExitStreaming={watchTogetherTransportLocked ? undefined : exitStreaming}
                   exitStreamingLabel={t("watchExitStreaming")}
                   onControlsVisibleChange={setPlayerControlsVisible}
-                  src={api.directStreamUrl(video.video_id)}
+                  src={api.directStreamUrl(video.video_id)} sabr={sabrRequest({ setting: settings?.player_default_source, liveStatus: video.live_status, transportLocked: watchTogetherTransportLocked, quality: settings?.player_quality })}
                   poster={videoThumbnail(video.thumbnail)}
                   autoplay={shouldAutoplayOnLoad}
                   transportLocked={watchTogetherTransportLocked}

@@ -19,13 +19,10 @@ import { GRID_SIZES, persistGridSize, readGridSize, type GridSize } from "../gri
 import { Button, ButtonLink, Divider, EmptyState, IconButton, RevealRegion } from "../components/ui";
 import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
-<<<<<<< HEAD
 import { filterChannelsByTags, matchesAnyTag } from "./feedChannelFilter";
-=======
 import { filterChannelsByTags } from "./feedChannelFilter";
 import { videoFromDailymotion } from "../dailymotionCards";
 import { mergeByRank, providerPath, type SearchProviderDescription } from "../searchProviderTypes";
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
 import { useLoadMoreOnScroll, usePagedList } from "../usePagedList";
 import { groupFeedByDay } from "./feedDayGroups";
@@ -464,11 +461,9 @@ export default function FeedPage({
   // in their original position too. The Continue shelf still shows anything
   // outside the loaded feed (for example an external video or a later page).
   const feedIds = new Set(videos.map((video) => video.video_id));
-<<<<<<< HEAD
   // Selected tags narrow the shelf the same way they narrow the feed.
   const continueVideos = inProgress.filter((video) =>
     matchesAnyTag(video.tags, selectedTags) && !(keepWatchedInFeed && feedIds.has(video.video_id)));
-=======
   const continueVideos = keepWatchedInFeed
     ? inProgress.filter((video) => !feedIds.has(video.video_id))
     : inProgress;
@@ -484,7 +479,6 @@ export default function FeedPage({
     continueVideos.map((video) => ({ video, provider: null as SearchProviderDescription | null })),
     dailymotionInProgress.map((video) => ({ video, provider: dailymotionProvider })),
   ]);
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   const inProgressIds = new Set(continueVideos.map((video) => video.video_id));
   const feedVideos = videos.filter((video) => !inProgressIds.has(video.video_id));
   const showQueuedSection = dueQueuedVideos.length > 0 && selectedTags.length === 0;

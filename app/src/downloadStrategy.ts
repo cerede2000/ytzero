@@ -5,11 +5,7 @@ import { preferDubbedAudio } from "./audioTrackLanguage";
  * format. Keeping the height cap on every branch prevents a fallback from
  * silently exceeding the quality selected by the user.
  */
-<<<<<<< HEAD
 export function downloadFormat(quality: string, compatible = false, language: string | null = null): string {
-=======
-export function downloadFormat(quality: string, compatible = false, audioLanguage?: string): string {
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
   const parsedHeight = quality === "best" ? null : Number(quality);
   const height = parsedHeight != null && Number.isFinite(parsedHeight) && parsedHeight > 0
     ? Math.floor(parsedHeight)
@@ -17,7 +13,6 @@ export function downloadFormat(quality: string, compatible = false, audioLanguag
   if (compatible) {
     const compatibilityHeight = Math.min(height ?? 1080, 1080);
     const compatibilityCap = `[height<=${compatibilityHeight}]`;
-<<<<<<< HEAD
     const video = `bestvideo[vcodec^=avc1]${compatibilityCap}`;
     const audio = "bestaudio[acodec^=mp4a]";
     const fallback = `best[ext=mp4][vcodec^=avc1][acodec^=mp4a]${compatibilityCap}`;
@@ -28,14 +23,6 @@ export function downloadFormat(quality: string, compatible = false, audioLanguag
   const audio = "bestaudio";
   const fallback = `bestvideo*${cap}/best${cap}`;
   return preferDubbedAudio(video, audio, language, fallback);
-=======
-    const dub = audioLanguage ? preferDubbedAudio(`bestvideo[vcodec^=avc1]${compatibilityCap}`, "bestaudio[acodec^=mp4a]", audioLanguage) : "";
-    return `${dub}bestvideo[vcodec^=avc1]${compatibilityCap}+bestaudio[acodec^=mp4a]/best[ext=mp4][vcodec^=avc1][acodec^=mp4a]${compatibilityCap}`;
-  }
-  const cap = height ? `[height<=${height}]` : "";
-  const dub = audioLanguage ? preferDubbedAudio(`bestvideo${cap}`, "bestaudio", audioLanguage) : "";
-  return `${dub}bestvideo${cap}+bestaudio/bestvideo*${cap}/best${cap}`;
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
 }
 
 /**

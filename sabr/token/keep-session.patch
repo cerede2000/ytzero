@@ -1,0 +1,47 @@
+--- a/src/botguard-session-store.ts
++++ b/src/botguard-session-store.ts
+@@ -35,9 +35,11 @@
+ 			dependencies.forcedRefreshCooldownMs ?? FORCED_REFRESH_COOLDOWN_MS;
+ 	}
+ 
+-	async get(forceRefresh = false, trace?: PlaybackTraceContext): Promise<CachedSession> {
++	// YT Zero keeps the session it got: no refusal and no call budget renews a usable identity, so forceRefresh is
++	// ignored. A new session only follows its expiry or a closed browser context.
++	async get(_forceRefresh = false, trace?: PlaybackTraceContext): Promise<CachedSession> {
+ 		const usable = this.usable();
+-		if (usable !== null && !forceRefresh) {
++		if (usable !== null) {
+ 			playbackTraceEvent(trace, "session.cache_hit");
+ 			return usable;
+ 		}
+@@ -45,11 +47,7 @@
+ 			playbackTraceEvent(trace, "session.refresh.singleflight_join");
+ 			return this.refreshing;
+ 		}
+-		if (usable !== null && this.refreshedRecently()) {
+-			playbackTraceEvent(trace, "session.refresh.cooldown");
+-			return usable;
+-		}
+-		playbackTraceEvent(trace, forceRefresh ? "session.cache_bypass" : "session.cache_miss");
++		playbackTraceEvent(trace, "session.cache_miss");
+ 		return this.refresh(trace);
+ 	}
+ 
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -15,7 +15,7 @@
+ import { fetchYoutubeSabrSession } from "./youtube-sabr-session.ts";
+ import type { YoutubeSabrClient } from "./youtube-sabr-types.ts";
+ 
+-const PORT = 8081;
++const PORT = Number(process.env.TOKEN_PORT) || 8081;
+ const remoteLoginConfig = readRemoteLoginConfig();
+ const deviceAuthRoutes = createDeviceAuthRoutes(new DeviceAuth());
+ const tvPoTokenMinter = new TvPoTokenMinter();
+@@ -130,5 +130,5 @@
+ 
+ if (import.meta.main) {
+ 	startTokenWarmup(tvPoTokenMinter);
+-	Bun.serve({ port: PORT, fetch: handler });
++	Bun.serve({ hostname: "127.0.0.1", port: PORT, fetch: handler });
+ }

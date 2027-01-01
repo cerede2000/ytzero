@@ -12,6 +12,8 @@ on:
     paths:
       - "app/**"
       - "ui/**"
+      - "sabr/**"
+      - "shared/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/docker-integration.yml"

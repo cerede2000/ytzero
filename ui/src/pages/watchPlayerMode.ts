@@ -12,6 +12,22 @@ export function shouldLatchCompletedDownload(
   return playerKind === "youtube" && (previousStatus === "queued" || previousStatus === "downloading");
 }
 
+/** The profile's `player_default_source` as the player kind sees it: "sabr" is the stream player fed another way. */
+export function defaultWatchSource(setting: string | undefined): "youtube" | "stream" {
+  return setting === "stream" || setting === "sabr" ? "stream" : "youtube";
+}
+
+/** What the stream player needs to try SABR first, or undefined for the direct stream alone. */
+export function sabrRequest(input: {
+  setting: string | undefined;
+  liveStatus: string | null | undefined;
+  transportLocked: boolean;
+  quality: string | undefined;
+}): { maxQuality: string | undefined } | undefined {
+  if (input.setting !== "sabr" || input.transportLocked || input.liveStatus === "live" || input.liveStatus === "upcoming") return undefined;
+  return { maxQuality: input.quality };
+}
+
 export function resolvePlayerKind(input: {
   hasVideo: boolean;
   isLive: boolean;

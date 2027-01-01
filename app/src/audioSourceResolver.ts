@@ -64,19 +64,16 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
         userId, videoId, reason, usedCookies: useCookies, ...extra,
       });
     };
-<<<<<<< HEAD
     const language = preferredAudioLanguage(userId);
     const dub = language ? `bestaudio[acodec^=mp4a][language^=${language}]/bestaudio[ext=m4a][language^=${language}]/` : "";
     const args = [
       `https://www.youtube.com/watch?v=${videoId}`,
       "--ignore-config", "--no-playlist", "--no-warnings",
       "-f", `${dub}bestaudio[acodec^=mp4a]/bestaudio[ext=m4a]/140`,
-=======
     const args = [
       `https://www.youtube.com/watch?v=${videoId}`,
       "--ignore-config", "--no-playlist", "--no-warnings",
       "-f", audioSelectorFor(audioLanguageFor(userId)),
->>>>>>> dc252115 (Rendre au mainteneur les couches qu'il porte maintenant lui-meme)
       "--print", "urls",
       "--print", "%(ext)s",
       "--print", "%(http_headers)j",

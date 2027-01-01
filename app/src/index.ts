@@ -24,6 +24,7 @@ import { startClusterHeartbeat } from "./clusterRuntime";
 import { createPublicShareRouter } from "./routes/publicShareRoutes";
 import { registerInvidiousCompat } from "./compat/invidious";
 import { startLocalDiscovery } from "./localDiscovery";
+import { sabrSupervisor } from "./sabr/supervisor";
 
 if (environmentAuthMethod() && !environmentAuthPasswordConfigured()) {
   log.error("auth.environment_password_missing", {
@@ -142,8 +143,10 @@ const port = Number(process.env.PORT ?? 3001);
 const idleTimeout = Number(process.env.IDLE_TIMEOUT_SECONDS ?? 120);
 const server = Bun.serve({ port, idleTimeout, fetch: app.fetch });
 const discovery = startLocalDiscovery(server.port!, getSetting("app_name") || "YT Zero");
+// Opt-in with SABR_ENABLED=1; the server does not wait for its processes.
+sabrSupervisor.start();
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => { void discovery.stop().finally(() => process.exit(0)); });
+  process.once(signal, () => { void Promise.allSettled([discovery.stop(), sabrSupervisor.stop()]).finally(() => process.exit(0)); });
 }
 log.info("app.listen", { url: String(server.url), port, uiDir, idleTimeout, version: VERSION, commit: COMMIT, backgroundTasks: mode.backgroundTasks, database: mode.database });
 // A proof-of-origin token takes seconds to compute. Start on it now, so the

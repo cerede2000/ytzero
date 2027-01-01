@@ -13,6 +13,7 @@ interface RecoverySnapshot {
 
 export function useVideoHlsSource({
   active,
+  detached = false,
   durationSeconds,
   mediaRef,
   onFatalError,
@@ -23,6 +24,8 @@ export function useVideoHlsSource({
   startSeconds,
 }: {
   active: boolean;
+  /** Something else feeds the element: leave its source alone. */
+  detached?: boolean;
   durationSeconds?: number;
   mediaRef: RefObject<HTMLVideoElement | null>;
   onFatalError?: () => void;
@@ -47,7 +50,7 @@ export function useVideoHlsSource({
 
   useEffect(() => {
     const media = mediaRef.current;
-    if (!media) return;
+    if (!media || detached) return;
     if (!active) {
       // React commits the new progressive src before the previous HLS effect
       // cleans up. Restore it after that cleanup on a same-element handoff.
@@ -258,5 +261,5 @@ export function useVideoHlsSource({
       removeTransportListeners();
       cleanMediaSource();
     };
-  }, [active, durationSeconds, mediaRef, preferHlsJs, src, startSeconds]);
+  }, [active, detached, durationSeconds, mediaRef, preferHlsJs, src, startSeconds]);
 }

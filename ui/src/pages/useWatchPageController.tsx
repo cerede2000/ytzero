@@ -13,7 +13,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { parseVideoDurationSeconds } from "../components/VideoCard";
 import { img } from "../img";
-import { embedKnownToRefuse, resolvePlayerKind, shouldLatchCompletedDownload, youtubeEmbedMounted, type WatchSourceMode } from "./watchPlayerMode";
+import { embedKnownToRefuse, defaultWatchSource, resolvePlayerKind, shouldLatchCompletedDownload, youtubeEmbedMounted, type WatchSourceMode } from "./watchPlayerMode";
 import { normalizeSponsorSegments } from "../sponsorblock";
 import { markYouTubeUrl } from "../youtubeUrl";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat } from "../playerScreenshot";
@@ -369,7 +369,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     watchMode,
     streamingEnabled,
     keepStreamingAfterDownload: downloadReadyToReload,
-    defaultSource: settings?.player_default_source === "stream" ? "stream" : "youtube",
+    defaultSource: defaultWatchSource(settings?.player_default_source),
     // Some videos are known to refuse the embed before it is ever mounted:
     // the uploader forbade playback outside youtube.com, the watch page said
     // so at import, and the row has carried the answer ever since. Waiting for
