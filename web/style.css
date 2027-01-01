@@ -4,6 +4,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+#quality, #subs, #speed, #track { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); opacity: 0; pointer-events: none; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
 header, main { max-width: 960px; margin: 0 auto; padding: 12px; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
