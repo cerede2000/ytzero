@@ -31,6 +31,9 @@ type Server struct {
 	pool       *identityPool
 	probe      *http.Client
 	started    time.Time
+	refusals   *refusals
+	sponsor    *sponsorBlock
+	deArrow    *dearrow
 }
 
 func env(key, def string) string {
@@ -53,6 +56,10 @@ func newServer(tokenURL, webDir string, out io.Writer) *Server {
 	s.startAcceptance()
 	s.pool = newIdentityPool(s)
 	go s.pool.start()
+	s.refusals = newRefusals()
+	s.sponsor = newSponsorBlock(s.Log)
+	s.deArrow = newDeArrow()
+	go s.logSabrMemory()
 	return s
 }
 
@@ -62,6 +69,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/audio/{sessionId}/manifest.m3u8", s.audioManifest)
 	mux.HandleFunc("GET /api/audio/{sessionId}/init", s.audioInit)
 	mux.HandleFunc("GET /api/audio/{sessionId}/seg/{seq}", s.audioSegment)
+	mux.HandleFunc("GET /api/sabr/playback/{sessionId}/manifest", s.sabrManifest)
+	mux.HandleFunc("POST /api/sabr/playback/{sessionId}/manifest", s.playbackManifest)
+	mux.HandleFunc("GET /api/sponsorblock", s.sponsorblockHandler)
+	mux.HandleFunc("GET /api/dearrow", s.dearrowBranding)
+	mux.HandleFunc("GET /api/dearrow/thumbnail", s.dearrowThumbnail)
 	mux.HandleFunc("GET /api/acceptance", s.acceptanceStatus)
 	mux.HandleFunc("GET /api/video", s.video)
 	mux.HandleFunc("GET /api/subtitles", s.subtitles)

@@ -14,10 +14,13 @@ type VideoFormat = { itag: number; mimeType: string; qualityLabel: string; width
 type AudioFormat = { itag: number; mimeType: string; bitrate: number; trackId: string | null; trackName: string; original: boolean; drc: boolean };
 type CaptionTrack = { language: string; vssId: string; label: string; auto: boolean };
 type Chapter = { title: string; startMs: number };
+type SponsorSegment = { startTime: number; endTime: number; category: string; action: string; uuid?: string };
+type DeArrowItem = { videoId: string; title: string | null; thumbnailUrl: string | null; titles: { title: string; original: boolean; votes: number; locked: boolean }[]; thumbnails: { timestamp: number | null; thumbnailUrl: string | null; original: boolean }[]; attributionUrl: string };
 type VideoInfo = {
   videoId: string; startMs: number; title: string; author: string; durationMs: number; thumbnailUrl: string; isLive: boolean;
   infoMs: number; video: VideoFormat[]; audio: AudioFormat[]; defaultAudioItag: number | null; defaultAudioTrackId: string | null;
   captions: CaptionTrack[]; chapters: Chapter[];
+  sponsorSegments?: SponsorSegment[];
 };
 type Status = {
   token: { status: string };
@@ -34,10 +37,30 @@ type Measures = {
   seekMs: number | null; qualityMs: number | null;
 };
 
+// Absorbs up to N transient MSE errors before escalating, to avoid flashing errors on intermittent network glitches.
+class TransientErrorGuard {
+  private failures = 0;
+  private stallTimer: ReturnType<typeof setTimeout> | null = null;
+  constructor(private escalate: () => void, private maxErrors = 3, private stallMs = 60_000) {}
+  absorb(error: unknown): boolean {
+    this.failures++;
+    if (this.failures >= this.maxErrors) { this.reset(); return false; }
+    this.stallTimer ??= setTimeout(() => { this.reset(); this.escalate(); }, this.stallMs);
+    return true;
+  }
+  recordProgress(): void { this.reset(); }
+  reset(): void {
+    this.failures = 0;
+    if (this.stallTimer !== null) clearTimeout(this.stallTimer);
+    this.stallTimer = null;
+  }
+}
+
 // One playback: everything that must not outlive the video it belongs to.
 type Playback = {
   run: number; info: VideoInfo; engine: TypeTypeMsePlayer; qualities: VideoFormat[]; quality: VideoFormat; audio: AudioFormat;
   clickAt: number; loadAt: number; blocked: boolean; busy: number; seekSerial: number; switchSerial: number; waitSince: number | null;
+  errorGuard: TransientErrorGuard; sponsorSegments: SponsorSegment[];
 };
 
 function el<T extends HTMLElement>(id: string): T {
@@ -92,6 +115,8 @@ let serverError = "";
 let subtitleTrack: HTMLTrackElement | null = null;
 // Where playback was before the element jumped, to tell a loop back to the start from any other seek.
 let playedMs = 0;
+// SponsorBlock: auto-skip sponsor segments during playback.
+let sponsorSkipEnabled = true;
 // The controls laid over the picture fade out once nothing has happened for a while.
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -243,12 +268,48 @@ function selectSubtitles(captions: CaptionTrack[]): void {
 
 function fillMarks(info: VideoInfo): void {
   const chapters = info.isLive || !info.durationMs ? [] : info.chapters.slice(1);
-  marks.replaceChildren(...chapters.map((c) => {
+  const els: HTMLElement[] = chapters.map((c) => {
     const mark = document.createElement("div");
     mark.className = "mark";
     mark.style.left = `${(c.startMs / info.durationMs) * 100}%`;
     return mark;
+  });
+  marks.replaceChildren(...els);
+}
+
+const sponsorColors: Record<string, string> = {
+  sponsor: "rgba(0, 212, 0, .55)", selfpromo: "rgba(255, 255, 0, .45)", interaction: "rgba(204, 0, 255, .45)",
+  intro: "rgba(0, 255, 255, .45)", outro: "rgba(2, 2, 255, .45)", preview: "rgba(8, 131, 177, .45)",
+  music_offtopic: "rgba(255, 127, 0, .45)", filler: "rgba(127, 127, 127, .45)", poi_highlight: "rgba(255, 0, 0, .45)",
+};
+
+function fillSponsorMarks(segments: SponsorSegment[], durationMs: number): void {
+  if (!durationMs) return;
+  const container = document.getElementById("sponsor-marks") ?? (() => {
+    const d = document.createElement("div");
+    d.id = "sponsor-marks";
+    d.style.cssText = "position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;";
+    seekBar.querySelector(".track")?.appendChild(d);
+    return d;
+  })();
+  container.replaceChildren(...segments.filter((s) => s.action === "skip").map((s) => {
+    const bar = document.createElement("div");
+    bar.style.cssText = `position:absolute;top:0;bottom:0;left:${(s.startTime / durationMs) * 100}%;width:${((s.endTime - s.startTime) / durationMs) * 100}%;background:${sponsorColors[s.category] ?? "rgba(0,212,0,.55)"};`;
+    bar.title = s.category;
+    return bar;
   }));
+}
+
+function checkSponsorSkip(nowMs: number): void {
+  if (!sponsorSkipEnabled || !current) return;
+  for (const s of current.sponsorSegments) {
+    if (s.action !== "skip") continue;
+    if (nowMs >= s.startTime && nowMs < s.endTime - 500) {
+      if (nativeAudioActive) nativeAudio.currentTime = s.endTime / 1000;
+      else void seek(s.endTime);
+      return;
+    }
+  }
 }
 
 function chapterAt(ms: number): string {
@@ -366,12 +427,17 @@ async function load(link: string): Promise<void> {
       endpoint: `${location.origin}/api`, videoId: info.videoId, videoItag: quality.itag, audioItag: audio.itag,
       audioTrackId: audio.trackId, isLive: info.isLive, startTimeMs: info.startMs, audioOnly: audioOnlyBox.checked,
     });
+    const errorGuard = new TransientErrorGuard(() => {
+      if (current?.run === run) failure("La lecture est bloquée par des erreurs répétées.", "transient_stall");
+    });
     p = { run, info, engine, qualities, quality, audio, clickAt, loadAt: performance.now(), blocked: false, busy: 0,
-      seekSerial: 0, switchSerial: 0, waitSince: null };
+      seekSerial: 0, switchSerial: 0, waitSince: null, errorGuard, sponsorSegments: info.sponsorSegments ?? [] };
     current = p;
     fillMenus(p);
     engine.on("error", (event) => {
-      if (event.type === "error" && current === p) failure("La lecture a échoué.", event.error);
+      if (event.type === "error" && current === p) {
+        if (!errorGuard.absorb(event.error)) failure("La lecture a échoué.", event.error);
+      }
     });
     await engine.load();
   } catch (error) {
@@ -380,6 +446,20 @@ async function load(link: string): Promise<void> {
   }
   if (run !== runCounter) return;
   showStep(null);
+  // Fetch SponsorBlock data in parallel (non-blocking).
+  if (!info.isLive) {
+    nativeFetch(`/api/sponsorblock?videoId=${encodeURIComponent(info.videoId)}`).then((r) => r.ok ? r.json() : null).then((body: { segments: SponsorSegment[]; available: boolean } | null) => {
+      if (run !== runCounter || !current || !body?.available) return;
+      current.sponsorSegments = body.segments;
+      fillSponsorMarks(body.segments, info.durationMs);
+    }).catch(() => {});
+    // Fetch DeArrow community title (non-blocking).
+    nativeFetch(`/api/dearrow?videoId=${encodeURIComponent(info.videoId)}`).then((r) => r.ok ? r.json() : null).then((item: DeArrowItem | null) => {
+      if (run !== runCounter || !item?.title) return;
+      const titleEl = document.getElementById("title");
+      if (titleEl) titleEl.textContent = `${item.title} [DeArrow]`;
+    }).catch(() => {});
+  }
   await startPlaying(p);
 }
 
@@ -623,6 +703,7 @@ video.addEventListener("playing", () => {
   bigPlay.hidden = true;
   poster.hidden = !audioOnlyBox.checked;
   showStep(null);
+  p.errorGuard.recordProgress();
   if (!measures.started) {
     measures.started = true;
     if (!p.blocked) {
@@ -640,7 +721,12 @@ video.addEventListener("waiting", () => {
 });
 video.addEventListener("pause", () => { if (current) endWait(current); });
 video.addEventListener("click", togglePlay);
-video.addEventListener("timeupdate", () => { if (!video.seeking) playedMs = video.currentTime * 1000; });
+video.addEventListener("timeupdate", () => {
+  if (!video.seeking) {
+    playedMs = video.currentTime * 1000;
+    checkSponsorSkip(playedMs);
+  }
+});
 // The engine does not see the element's own jump back to the start, whose segments may be gone: it is told to seek.
 video.addEventListener("seeking", () => {
   const p = current;
@@ -677,6 +763,9 @@ nativeAudio.addEventListener("ended", () => {
   if (!nativeAudioActive) return;
   playButton.textContent = "▶";
   playButton.setAttribute("aria-label", "Lecture");
+});
+nativeAudio.addEventListener("timeupdate", () => {
+  if (nativeAudioActive) checkSponsorSkip(nativeAudio.currentTime * 1000);
 });
 nativeAudio.addEventListener("volumechange", () => {
   if (!nativeAudioActive) return;

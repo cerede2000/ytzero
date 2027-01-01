@@ -65,3 +65,6 @@ pre { max-height: 320px; overflow: auto; background: var(--panel); border: 1px s
 textarea { display: block; width: 100%; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #copied { margin-left: 8px; color: var(--muted); }
 .audio-mode-badge { position: absolute; top: 10px; left: 10px; z-index: 12; background: rgb(10 95 255 / .85); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 4px; pointer-events: none; }
+#sponsor-marks { z-index: 1; }
+.sponsor-skip-notice { position: absolute; bottom: 70px; right: 12px; z-index: 12; background: rgb(0 0 0 / .8); color: #0d0; font-size: 13px; padding: 5px 12px; border-radius: 4px; pointer-events: none; animation: fadeOut 2s forwards; }
+@keyframes fadeOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }

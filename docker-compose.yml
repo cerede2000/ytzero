@@ -1,5 +1,6 @@
 services:
   sabr-test:
+    build: .
     image: ghcr.io/cerede2000/sabr-test:latest
     init: true
     shm_size: 1gb

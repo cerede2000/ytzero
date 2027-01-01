@@ -214,6 +214,7 @@ func (a *acceptance) hunt(ctx context.Context, reason, last string) bool {
 		if err == nil && a.passes(ctx, last, generation) {
 			if err = a.s.Sabr.Token().Promote(ctx, generation); err == nil {
 				a.s.Log.Info("youtube_session replaced", "reason", reason, "try", try, "generation", generation, "accepted", true)
+				a.s.refusals.accepted()
 				return true
 			}
 		}

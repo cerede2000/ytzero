@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -122,8 +123,8 @@ type playbackResponse struct {
 	Generation   int64   `json:"generation"`
 	Ready        bool    `json:"ready"`
 	Status       string  `json:"status"`
-	RetryAfterMs *int64  `json:"retryAfterMs"`
-	Live         any     `json:"live"`
+	RetryAfterMs *int64 `json:"retryAfterMs"`
+	Live         any    `json:"live"`
 }
 
 func (s *Server) respondPrepared(w http.ResponseWriter, r *http.Request, ss *sabr.Session, start int64, ready bool) {
@@ -206,9 +207,14 @@ func (s *Server) sabrCreate(w http.ResponseWriter, r *http.Request) {
 			if s.acceptance != nil {
 				s.acceptance.played(videoID)
 			}
+			s.refusals.played(videoID)
 			s.respondPrepared(w, r, ss, at, ready)
 			return
 		}
+	}
+	if d := s.refusals.wait(videoID, time.Now()); d > 0 {
+		resumeRefused(w, d)
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), sabrInfoTimeout)
 	info, err := s.Sabr.Token().Info(ctx, videoID)
@@ -216,6 +222,11 @@ func (s *Server) sabrCreate(w http.ResponseWriter, r *http.Request) {
 	infoAt := time.Since(began)
 	if err != nil {
 		s.Log.Warn("sabr info", "videoId", videoID, "err", err)
+		var ref *sabr.Refusal
+		if errors.As(err, &ref) {
+			d := s.refusals.refused(videoID, time.Now())
+			s.Log.Info("sabr_refusal_backoff", "videoId", videoID, "backoff", d)
+		}
 		writeInfoError(w, r, err)
 		return
 	}
@@ -244,6 +255,7 @@ func (s *Server) sabrCreate(w http.ResponseWriter, r *http.Request) {
 	if s.acceptance != nil {
 		s.acceptance.played(videoID)
 	}
+	s.refusals.played(videoID)
 	s.respondPrepared(w, r, ss, start, ready)
 }
 
