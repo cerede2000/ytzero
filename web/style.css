@@ -1,0 +1,67 @@
+:root { color-scheme: light dark; --bg: #f6f6f7; --panel: #fff; --text: #17181a; --muted: #5d6067; --line: #d5d6da; --accent: #1a63d8; --on-accent: #fff; --bad: #b3261e; --ok: #1d7a3a; --warn: #8a5a00; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111214; --panel: #1b1d20; --text: #ececee; --muted: #a2a5ad; --line: #34373d; --accent: #6ea8ff; --on-accent: #0b1220; --bad: #ff8a80; --ok: #6fd08c; --warn: #f0bf5a; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+header, main { max-width: 960px; margin: 0 auto; padding: 12px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 16px 0 8px; overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 36px; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; padding-inline: 20px; }
+form { display: flex; gap: 8px; }
+#link { flex: 1; min-width: 0; font-size: 1.15rem; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.pill { border: 1px solid currentColor; border-radius: 99px; padding: 2px 12px; font-size: .85rem; color: var(--bad); }
+.pill.ready { color: var(--ok); }
+.pill.preparing { color: var(--warn); }
+.banner { margin-bottom: 10px; padding: 10px 12px; border: 1px solid currentColor; border-radius: 8px; }
+.banner.recovering { color: var(--warn); }
+.banner.blocked { color: var(--bad); }
+.error { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 8px; color: var(--bad); white-space: pre-line; overflow-wrap: anywhere; }
+.player { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.stage { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.stage video, .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.poster { pointer-events: none; }
+.step { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 11; width: max-content; max-width: 90%; background: rgb(0 0 0 / .8); color: #fff; padding: 6px 12px; border-radius: 6px; text-align: center; }
+.bigplay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 11; width: 84px; height: 84px; border-radius: 50%; font-size: 2rem; background: rgb(0 0 0 / .75); color: #fff; border: 2px solid #fff; }
+/* Laid over the bottom of the picture, not over all of it: a click above still reaches the video. */
+.controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; padding: 64px 10px 10px; background: linear-gradient(to top, rgb(0 0 0 / .8), transparent); color: #fff; color-scheme: dark; transition: opacity 150ms ease-out; }
+.controls button, .controls select { background: rgb(0 0 0 / .6); border-color: rgb(255 255 255 / .3); }
+.stage.idle { cursor: none; }
+.stage.idle .controls { opacity: 0; pointer-events: none; transition: opacity 300ms ease-out; }
+.seek { position: relative; height: 21px; cursor: pointer; touch-action: none; }
+.seek[aria-disabled="true"] { cursor: default; opacity: .6; }
+.track { position: absolute; left: 0; right: 0; top: 9px; height: 3px; background: rgb(255 255 255 / .2); overflow: hidden; transition: height .15s, top .15s; }
+.seek:hover .track, .seek.dragging .track { top: 8px; height: 5px; }
+.buffered, .played { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
+.buffered { background: rgb(255 255 255 / .4); }
+.played { background: #f00; }
+.mark { position: absolute; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / .7); }
+.thumb { position: absolute; left: 0; top: 10.5px; width: 20px; height: 20px; border-radius: 0; background: url(/favicon.svg) center / contain no-repeat; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .55)); transform: translate(-50%, -50%); pointer-events: none; }
+.seek[aria-disabled="true"] .thumb { display: none; }
+.tip { position: absolute; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); border-radius: 4px; padding: 1px 6px; font-size: .8rem; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row select { max-width: 100%; min-width: 0; }
+.spacer { flex: 1; }
+.time { font-variant-numeric: tabular-nums; }
+#volume { width: 90px; }
+.check { display: inline-flex; align-items: center; gap: 4px; }
+.player:fullscreen { display: flex; flex-direction: column; justify-content: center; border: 0; border-radius: 0; }
+.player:fullscreen .stage { flex: 1; aspect-ratio: auto; min-height: 0; }
+.meta p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.meta h2 { margin-bottom: 2px; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0; }
+dl div { background: var(--panel); padding: 6px 10px; min-width: 0; }
+dt { color: var(--muted); font-size: .82rem; }
+dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+details { margin: 16px 0 10px; }
+summary { cursor: pointer; padding: 6px 0; }
+pre { max-height: 320px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+textarea { display: block; width: 100%; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+#copied { margin-left: 8px; color: var(--muted); }
+.audio-mode-badge { position: absolute; top: 10px; left: 10px; z-index: 12; background: rgb(10 95 255 / .85); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 4px; pointer-events: none; }

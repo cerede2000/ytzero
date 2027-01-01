@@ -1,0 +1,59 @@
+/* The ambient light canvas sits behind the whole page: the app shell and its chrome let it through. */
+html[data-ambient-light] {
+  background-color: var(--color-zinc-950);
+}
+
+html[data-ambient-light] body,
+html[data-ambient-light] #root,
+html[data-ambient-light] .typetype-shell {
+  background-color: transparent;
+}
+
+html[data-ambient-light="page"] .typetype-shell .typetype-desktop-sidebar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+html[data-ambient-light="page"] .typetype-navbar {
+  background-color: color-mix(in srgb, var(--color-zinc-950) 35%, transparent);
+  border-color: transparent;
+}
+
+html[data-ambient-light="page"] .watch-page-chrome {
+  text-shadow:
+    0 0 0.35rem color-mix(in srgb, var(--color-zinc-950) 85%, transparent),
+    0 0 0.12rem color-mix(in srgb, var(--color-zinc-950) 90%, transparent);
+}
+
+/* Cards and fields turn to tinted glass so the light reaches the whole page. The shell keeps the
+   theme's shades, and the page content mixes them with transparency. */
+html[data-ambient-light="page"] .typetype-shell {
+  --ambient-app: var(--color-zinc-950);
+  --ambient-surface: var(--color-zinc-900);
+  --ambient-surface-strong: var(--color-zinc-800);
+  --ambient-surface-soft: var(--color-zinc-700);
+}
+
+html[data-ambient-light="page"] .typetype-shell > main {
+  --color-zinc-950: color-mix(in srgb, var(--ambient-app) 45%, transparent);
+  --color-zinc-900: color-mix(in srgb, var(--ambient-surface) 45%, transparent);
+  --color-zinc-800: color-mix(in srgb, var(--ambient-surface-strong) 55%, transparent);
+  --color-zinc-700: color-mix(in srgb, var(--ambient-surface-soft) 55%, transparent);
+  text-shadow:
+    0 0 0.35rem color-mix(in srgb, var(--ambient-app) 85%, transparent),
+    0 0 0.12rem color-mix(in srgb, var(--ambient-app) 90%, transparent);
+}
+
+/* A panel that floats over other content keeps solid shades: glass there would let the text below show through. */
+html[data-ambient-light="page"] .typetype-shell [data-floating-panel] {
+  --color-zinc-950: var(--ambient-app);
+  --color-zinc-900: var(--ambient-surface);
+  --color-zinc-800: var(--ambient-surface-strong);
+  --color-zinc-700: var(--ambient-surface-soft);
+  text-shadow: none;
+}
+
+/* In cinema mode the player band is black around the picture; it lets the light through instead. */
+html[data-ambient-light] .watch-player-wrap {
+  background-color: transparent;
+}

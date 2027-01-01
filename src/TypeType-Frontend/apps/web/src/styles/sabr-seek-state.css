@@ -1,0 +1,25 @@
+.vds-time-slider[data-seeking] .vds-slider-track-fill {
+  width: var(--typetype-seek-target, var(--slider-fill, 0%));
+}
+
+.typetype-audio-time-slider[data-seeking] .typetype-audio-time-slider-fill {
+  width: var(--typetype-seek-target, var(--slider-fill, 0%));
+}
+
+.vds-time-slider[data-seeking] .vds-slider-thumb,
+.typetype-audio-time-slider[data-seeking] .typetype-audio-time-slider-thumb {
+  left: var(--typetype-seek-target, var(--slider-fill, 0%));
+}
+
+[data-media-player][data-sabr-seeking="true"] :where(.vds-buffering-icon, .vds-buffering-spinner) {
+  opacity: 1;
+  animation: var(--media-buffering-animation, vds-buffering-spin 1s linear infinite);
+}
+
+[data-media-player][data-sabr-seeking="true"]
+  .vds-video-layout[data-sm]
+  .vds-controls
+  .vds-play-button {
+  opacity: 0;
+  pointer-events: none;
+}

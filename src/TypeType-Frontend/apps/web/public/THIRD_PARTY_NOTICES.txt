@@ -1,0 +1,127 @@
+TypeType Frontend includes software distributed under third-party licenses.
+
+Audio
+-----
+
+The ambient music of the hide everything page is "Ambient Relaxing Loop" by
+isaiah658, released under CC0 1.0 and re-encoded to AAC:
+https://opengameart.org/content/ambient-relaxing-loop
+
+Brand assets
+------------
+
+The store icons used by the community announcement are downloaded from the
+following sources and remain under their respective trademark and license
+terms:
+
+Google Play icon
+https://commons.wikimedia.org/wiki/File:Google_Play_2022_icon.svg
+Source: Google Play
+
+App Store icon
+https://commons.wikimedia.org/wiki/File:App_Store_(iOS).svg
+Source: Apple
+
+F-Droid icon
+https://gitlab.com/fdroid/fdroid-website/-/blob/master/assets/fdroid-logo.svg
+The F-Droid logo is available under CC BY-SA 3.0 or GPLv3+.
+
+Return YouTube Dislike logo
+https://github.com/Anarios/return-youtube-dislike
+GPL-3.0. Shown unmodified next to a link to the project.
+
+zip.js
+https://github.com/gildas-lormeau/zip.js
+BSD 3-Clause License
+Copyright (c) 2023, Gildas Lormeau
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Paraglide JS
+Copyright (c) 2025 Opral US Inc.
+https://github.com/opral/paraglide-js
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Pre-roll overlay media
+----------------------
+
+The videos played by the optional pre-roll overlay are served from their own
+host; they do not ship with this repository and are not covered by its MIT
+license.
+
+AI disclosure: the voices are synthetic, generated with ElevenLabs (Eleven v4)
+and OpenAI (gpt-audio), and are not the voices of real people. The scripts,
+3D scenes, animation and subtitles were made with the help of AI tools. The
+pictures were rendered in Blender (https://www.blender.org).
+
+Music:
+"Hold on a Sec" - Bryan Teoh. FreePD.com, CC0 (public domain).
+"Fresh Focus" - Kevin MacLeod. FreePD.com, CC0 (public domain).
+"Advertime" - Rafael Krux. FreePD.com, CC0 (public domain).
+"Emotional Blockbuster 2" - Rafael Krux (CinematicWaves.com). FreePD.com, CC0
+(public domain).
+"Calm Sketch for Piano" - Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+"Music for Funeral Home - Part 1" - Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+FreePD.com closed in 2025; its tracks were taken from the archive.org copy
+(item "freepd"). The parts heard are cut, looped, filtered and faded.
+
+Sound effects:
+BigSoundBank (https://bigsoundbank.com) - Joseph Sardin, CC0 (public domain):
+Typewriter, Punch, Kiss, Kisses, Sliding rope, Mouth noises, Squeaking parquet,
+Steps in the mud, Suction cup on plastic, Sucker, Straw suction, Eat a rusk,
+Apple crunched, Squeaker toy, Boing cartoon, Balloon against wall, Fall of
+stone, Tic tac mechanical alarm clock, Nocturnal insect, Computer 2
+(ventilation), Countryside, Robin #4, Outdoor pool atmosphere, Mower, Field
+cricket, Birds waking #3, Door knock, Dig with a shovel, Rain on concrete,
+Thunder, Cup on a table, Hot water in mug, Frying pan 2, Broken glass of
+champagne, Airplane pass #5, Explosion far away #1, Gasoline fire #1, Big
+branching fire #1, Evacuation alarm #1, Electronic alarm (buzzer) #1, Strong
+wind #1 and #2, Explosion #1 and #2, Bottle clink, Bottle of beer opening #1,
+Gavel 1 blow, Gavel 3 blows, Crowd of 50-60 people, Newspaper manipulations,
+Chair, Man cough, Message, Old squeaky stroller, Man footsteps on the wooden
+floor, Adhesive tape, Tinnitus, Glass burst, Door slamming, Whoosh, Firecracker
+with wick.
+Kenney (https://kenney.nl) - "Impact Sounds" 1.0, CC0 (public domain).
+The heart monitor, muzak, jingles and small cartoon effects were synthesized.

@@ -1,0 +1,24 @@
+.release-notice {
+  width: min(47.5rem, 100% - 2rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 1rem;
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 60%);
+}
+
+.release-notice::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+@media (max-width: 40rem) {
+  .release-notice {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+}

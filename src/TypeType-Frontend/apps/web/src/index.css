@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@import "@vidstack/react/player/styles/default/theme.css";
+@import "@vidstack/react/player/styles/default/layouts/audio.css";
+@import "@vidstack/react/player/styles/default/layouts/video.css";
+@import "./styles/theme.css";
+@import "./styles/waiting-tv.css";
+@import "./styles/interface-layout.css";
+@import "./styles/watch-layout.css";
+@import "./styles/ambient-light.css";
+@import "./styles/shorts-overrides.css";
+@import "./styles/shorts-controls.css";
+@import "./styles/player-menu-overrides.css";
+@import "./styles/audio-only-player.css";
+@import "./styles/audio-only-controls.css";
+@import "./styles/adaptive-audio-layout.css";
+@import "./styles/audio-only-player-mobile.css";
+@import "./styles/player-mode-transition.css";
+@import "./styles/player-volume-controls.css";
+@import "./styles/sabr-seek-state.css";
+@import "./styles/seekbar-icon.css";
+@import "./styles/release-notice.css";
+@import "./styles/youtube-repair.css";
+@import "./styles/player-color.css";
+@import "./styles/video-player-mobile.css";
+@import "./styles/watch-mobile-landscape.css";
+@import "./styles/watch-web-fullscreen.css";
+@import "./styles/player-hotkeys.css";
+@import "./styles/videojs-compact.css";
+@import "./styles/videojs-captions.css";
+@import "./styles/videojs-menus.css";
+@import "./styles/videojs-feedback.css";
+@import "./styles/autoplay-overlay.css";
+@import "./styles/algorithm-motion.css";
+@import "./styles/settings-search.css";
+@import "./styles/pixel-scene-enter.css";
+@import "./styles/pixel-scene-loop.css";
+@import "./styles/pixel-intro.css";
+@import "./styles/pixel-dog.css";
+
+@keyframes card-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@theme {
+  --animate-card-pop-in: card-pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background: var(--color-zinc-950);
+}
+
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+@keyframes danmaku-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(-100% - var(--d-width, 100cqw) - 10px), 0, 0);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes player-source-enter {
+  from {
+    opacity: 0.72;
+    transform: scale(1.006);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.typetype-player-surface {
+  animation: player-source-enter 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes toast-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dropdown-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes admin-panel-slide-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes admin-actions-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes onboarding-step-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes download-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes download-pop-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+}
+
+@keyframes download-item-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-zinc-600) var(--color-zinc-950);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--color-zinc-950);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-zinc-600);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-zinc-500);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--color-zinc-950);
+}
+
+.vds-settings-menu-items > .vds-quality-menu:not(.typetype-quality-menu) {
+  display: none;
+}
+
+.vds-loop-menu {
+  display: contents;
+}
+
+@media (max-width: 639px) {
+  .vds-video-layout .typetype-track-button {
+    display: none;
+  }
+}

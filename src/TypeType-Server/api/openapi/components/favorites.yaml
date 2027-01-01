@@ -1,0 +1,13 @@
+FavoriteStatusResponse:
+  type: object
+  required: [isFavorite]
+  properties:
+    isFavorite:
+      type: boolean
+      description: Whether the current user's favorites contain the requested video URL.
+DislikedVideo:
+  type: object
+  required: [videoUrl, dislikedAt]
+  properties:
+    videoUrl: { type: string, minLength: 1 }
+    dislikedAt: { type: integer, format: int64, description: Unix timestamp in milliseconds. }

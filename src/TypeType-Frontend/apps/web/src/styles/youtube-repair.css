@@ -1,0 +1,15 @@
+.youtube-repair-line {
+  animation: youtube-repair-line-in 600ms ease-out both;
+}
+
+@keyframes youtube-repair-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .youtube-repair-line {
+    animation: none;
+  }
+}

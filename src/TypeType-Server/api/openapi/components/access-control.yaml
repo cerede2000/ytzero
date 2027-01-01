@@ -1,0 +1,170 @@
+SettingsItem:
+  type: object
+  properties:
+    defaultService: { type: integer, default: 0 }
+    defaultQuality: { type: string, default: 1080p }
+    defaultPlaybackSpeed:
+      type: number
+      format: double
+      minimum: 0.25
+      maximum: 4
+      default: 1
+    holdPlaybackSpeed:
+      type: number
+      format: double
+      enum: [1.5, 2, 2.5, 3, 4]
+      default: 2
+      description: Playback speed while Space or a touch is held.
+    defaultLandingPage: { type: string, default: home }
+    videoGridColumns:
+      type: integer
+      enum: [0, 4, 5, 6, 7]
+      default: 0
+    relatedVideoSize: { type: string, enum: [default, large], default: default }
+    autoplay: { type: boolean, default: true }
+    autoplayOnOpen: { type: boolean, default: true }
+    playerEngine: { type: string, enum: [vidstack, videojs], default: videojs, description: Web player engine. Video.js is optional during the migration. }
+    hideWatchedSubscriptionVideos: { type: boolean, default: false, description: Clients hide watched videos from the subscription feed. }
+    watchedThresholdPercent: { type: integer, minimum: 0, maximum: 100, default: 0, description: "Percent of a video after which clients count it as watched. 0 keeps the default rule, the last minute or 90 percent of a video shorter than a minute. Other values are 50 to 100." }
+    miniPlayerEnabled: { type: boolean, default: true, description: The web keeps playing in a mini player after leaving the watch page. }
+    hideSearchShorts: { type: boolean, default: true, description: Clients leave Shorts out of search results. The Shorts page stays available. }
+    hideAiLabeledVideos: { type: boolean, default: false, description: Lists leave out the YouTube videos whose watch page carried the AI label (altered or synthetic content) when someone on this server opened them. Only used while the administrator keeps AI labels. }
+    autoplayCountdownSeconds:
+      type: integer
+      minimum: 0
+      maximum: 60
+      default: 10
+    volume: { type: number, format: double, default: 1.0 }
+    hideUpcomingPlaylistVideos:
+      type: boolean
+      default: false
+      description: Hide upcoming playlist titles and thumbnails by default.
+    ambientLight:
+      type: boolean
+      default: false
+      description: Light the page around the player with the colors of the video.
+    ambientLightSpread:
+      type: integer
+      minimum: 0
+      maximum: 200
+      default: 100
+      description: How far the ambient light reaches around the player, in percent of the player size.
+    ambientLightBlur:
+      type: integer
+      minimum: 0
+      maximum: 100
+      default: 50
+    ambientLightBrightness:
+      type: integer
+      minimum: 50
+      maximum: 150
+      default: 100
+    ambientLightSubtle:
+      type: boolean
+      default: false
+      description: Keep the ambient light to a soft glow around the player and leave the rest of the page as it is.
+    shortsAutoAdvance:
+      type: boolean
+      default: true
+      description: Clients go to the next Short when one ends. When false, the Short plays again.
+    shortsLearning:
+      type: boolean
+      default: true
+      description: Whether the Shorts watched and skipped shape the next ones after the visit. When false, nothing is kept.
+    muted: { type: boolean, default: false }
+    notificationPopupsEnabled: { type: boolean, default: true }
+    subtitlesEnabled: { type: boolean, default: false }
+    defaultSubtitleLanguage: { type: string, default: "" }
+    defaultAudioLanguage: { type: string, default: "" }
+    captionStyles: { type: object, additionalProperties: true }
+    preferOriginalLanguage: { type: boolean, default: false }
+    enableHighQualityPlayback: { type: boolean, default: false }
+    sponsorBlockMode: { type: string, default: auto_skip }
+    sponsorBlockCategoryActions: { type: object, additionalProperties: { type: string } }
+    sponsorBlockMinimumDuration: { type: integer, default: 0 }
+    sponsorBlockShowCurrentSegment: { type: boolean, default: true }
+    sponsorBlockShowChapters: { type: boolean, default: false }
+    sponsorBlockShowFullVideoLabels: { type: boolean, default: true }
+    sponsorBlockManualSkipOnFullVideo: { type: boolean, default: true }
+    sponsorBlockSkipNonMusicOnlyOnMusicVideos: { type: boolean, default: false }
+    sponsorBlockMuteInsteadOfSkip: { type: boolean, default: false }
+    hideHomeRecommendations: { type: boolean, default: false }
+    hideContinueWatching: { type: boolean, default: false }
+    hideRelatedVideos: { type: boolean, default: false }
+    hideEndScreens: { type: boolean, default: false }
+    hideComments: { type: boolean, default: false }
+    hideShorts: { type: boolean, default: false }
+    hideSubscriptionLiveStreams: { type: boolean, default: false }
+    hideMembersOnlyContent: { type: boolean, default: false }
+    accessMode:
+      type: string
+      enum: [unrestricted, allow_list]
+      default: unrestricted
+    rssEnabled: { type: boolean, default: false }
+    rssPublicBaseUrl: { type: string, format: uri, nullable: true }
+    rssMaxFeedsPerUser: { type: integer, minimum: 1, maximum: 100, default: 10 }
+    rssMaxItems: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    rssMinimumPollMinutes: { type: integer, minimum: 1, maximum: 1440, default: 5 }
+    rssRateLimitPerMinute: { type: integer, minimum: 1, maximum: 600, default: 30 }
+AllowedChannelItem:
+  type: object
+  required: [url]
+  properties:
+    url: { type: string }
+    name: { type: string, nullable: true }
+    thumbnailUrl: { type: string, nullable: true }
+    allowedAt: { type: integer, format: int64, default: 0 }
+    global: { type: boolean, nullable: true }
+AllowedPlaylistItem:
+  type: object
+  required: [url]
+  properties:
+    url: { type: string }
+    title: { type: string, nullable: true }
+    thumbnailUrl: { type: string, nullable: true }
+    uploaderName: { type: string, nullable: true }
+    allowedAt: { type: integer, format: int64, default: 0 }
+    global: { type: boolean, nullable: true }
+AdminSettingsItem:
+  type: object
+  properties:
+    name: { type: string }
+    tagline: { type: string, nullable: true }
+    logoUrl: { type: string, nullable: true }
+    bannerUrl: { type: string, nullable: true }
+    minAndroidClientVersion: { type: string, nullable: true }
+    allowRegistration: { type: boolean, default: true }
+    allowGuest: { type: boolean, default: true }
+    forceEmailVerification: { type: boolean, default: false }
+    activeSessionsEnabled: { type: boolean, default: false }
+    localLoginEnabled: { type: boolean, default: true }
+    oidcAutoRedirect: { type: boolean, default: false }
+    youtubeRemoteLoginEnabled: { type: boolean, default: false }
+    deviceLoginEnabled: { type: boolean, default: true, description: Lets TVs sign in by QR code approved from a signed-in phone. }
+    bilibiliMirrorProbingEnabled: { type: boolean, default: false, description: Measures BiliBili mirrors in the background so playback starts on the fastest one. }
+    returnYoutubeDislikeEnabled: { type: boolean, default: false, description: Shows the dislike estimate of Return YouTube Dislike, which then learns the ID of each opened video from this server. }
+    returnYoutubeDislikeUrl: { type: [string, 'null'], format: uri, default: null, description: Server asked for the dislike estimates in place of returnyoutubedislikeapi.com. It must answer GET /votes?videoId= the same way. }
+    aiLabelsEnabled: { type: boolean, default: false, description: Keeps the IDs of the YouTube videos whose watch page carries the AI label, so users can hide them from lists. Turning it off deletes them. }
+    subscriptionVideosPerChannel: { type: integer, minimum: 30, maximum: 300, default: 30, description: Latest videos the subscription feed keeps of each YouTube channel. Each 30 more cost one request to YouTube per channel, made once in the background. }
+    recommenderEnabled:
+      type: boolean
+      default: false
+      description: Offers the optional recommender to users. No effect when the service is not installed.
+    recommenderDefaultOn:
+      type: boolean
+      default: false
+      description: On, the recommender home is every user's home until they turn it off; off, each user turns it on.
+    recommenderDefaultAlgorithm: { type: string, nullable: true }
+    recommenderAllowedAlgorithms:
+      type: array
+      items: { type: string }
+      description: Algorithms offered; empty means all the recommender has.
+    recommenderTimeoutMs: { type: integer, default: 0, description: 0 uses RECOMMENDER_REQUEST_TIMEOUT_MS. }
+    recommenderStreamRequestsPerMinute:
+      type: integer
+      default: 0
+      description: Instance-wide limit of video requests to YouTube made for recommendations; 0 uses RECOMMENDER_STREAM_REQUESTS_PER_MINUTE.
+    accessMode:
+      type: string
+      enum: [unrestricted, allow_list]
+      default: unrestricted

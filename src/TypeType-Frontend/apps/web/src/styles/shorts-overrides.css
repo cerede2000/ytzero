@@ -1,0 +1,394 @@
+.shorts-viewport {
+  --shorts-peek: 0px;
+  --shorts-gap: 0px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0;
+  height: calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px));
+  overflow: hidden;
+}
+
+.shorts-stage {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  container: shorts / size;
+}
+
+.shorts-list {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.shorts-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* The next Short shows its top edge under the current one; the last one needs that room to reach its place. */
+.shorts-slide {
+  height: calc(100% - var(--shorts-peek));
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.shorts-slide:last-child {
+  margin-bottom: var(--shorts-peek);
+}
+
+.shorts-slide-content {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1rem;
+  height: 100%;
+  padding-top: var(--shorts-gap);
+}
+
+.shorts-stage > .shorts-slide-content {
+  height: calc(100% - var(--shorts-peek));
+}
+
+.shorts-frame {
+  --frame-height: calc(100cqh - var(--shorts-peek) - var(--shorts-gap));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex-shrink: 0;
+  align-self: center;
+  width: 100cqw;
+  height: var(--frame-height);
+  background: #000;
+}
+
+.shorts-frame-empty {
+  background: var(--color-surface);
+}
+
+.shorts-cover,
+.shorts-video-player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.shorts-cover {
+  z-index: 5;
+  pointer-events: none;
+  background: #000;
+}
+
+.shorts-cover[data-hidden] {
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+/* The player: one picture filling the frame. */
+.shorts-frame [data-player-root],
+.shorts-frame .shorts-video-media,
+.shorts-frame video {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.shorts-frame [data-player-engine="videojs"] > * {
+  height: 100%;
+}
+
+.shorts-frame video {
+  object-fit: contain;
+}
+
+/* A phone is taller than 9:16: a portrait Short fills it, a wider one keeps its bands. */
+[data-portrait] > .shorts-frame video {
+  object-fit: cover;
+}
+
+.shorts-frame :fullscreen video {
+  object-fit: contain;
+}
+
+/* Text and actions leave with their Short, and fade in once the next one has taken its place. */
+.shorts-info {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 6rem 4.75rem 1.75rem 1rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.28) 55%, transparent);
+  pointer-events: none;
+}
+
+.shorts-info > * {
+  pointer-events: auto;
+}
+
+.shorts-info,
+.shorts-actions {
+  animation: shorts-arrive 260ms ease-out;
+}
+
+.shorts-frame:has(.shorts-progress[data-dragging]) .shorts-info {
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+@keyframes shorts-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.shorts-actions {
+  position: absolute;
+  z-index: 20;
+  right: 0.375rem;
+  bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.shorts-action {
+  display: flex;
+  width: 3.5rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  color: #fff;
+}
+
+.shorts-action:disabled {
+  opacity: 0.6;
+}
+
+.shorts-action-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 999px;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.55));
+  transition:
+    background-color 150ms ease-out,
+    scale 150ms ease-out;
+}
+
+.shorts-action:active .shorts-action-icon {
+  scale: 0.92;
+}
+
+.shorts-action-icon svg {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+.shorts-action[aria-pressed="true"] svg {
+  fill: currentColor;
+  animation: shorts-pressed 280ms ease-out;
+}
+
+@keyframes shorts-pressed {
+  40% {
+    scale: 1.25;
+  }
+}
+
+.shorts-action:focus-visible {
+  outline: none;
+}
+
+.shorts-action:focus-visible .shorts-action-icon {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.shorts-action-caption {
+  max-width: 4rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  white-space: nowrap;
+}
+
+.shorts-navigation {
+  position: absolute;
+  top: 50%;
+  right: 1.5rem;
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  translate: 0 -50%;
+}
+
+/* Comments: a sheet over the lower part on a phone, a column that pushes the Short aside on a wide screen. */
+.shorts-backdrop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  transition: opacity 300ms ease-out;
+}
+
+.shorts-backdrop:not([data-open]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shorts-panel {
+  position: fixed;
+  z-index: 70;
+  inset-inline: 0;
+  bottom: 0;
+  height: 70dvh;
+  overflow: hidden;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--color-surface);
+  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.shorts-panel:not([data-open]) {
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 300ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s 300ms;
+}
+
+.shorts-panel-body {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 1024px) {
+  .shorts-viewport {
+    --shorts-peek: 1.25rem;
+    --shorts-gap: 0.75rem;
+    --shorts-panel-width: min(27rem, 32vw);
+    transition: grid-template-columns 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .shorts-viewport:has(> .shorts-panel[data-open]) {
+    grid-template-columns: minmax(0, 1fr) var(--shorts-panel-width);
+  }
+
+  /* Room for the actions, and for the arrows once the stage is wide enough to show them. */
+  .shorts-frame {
+    --shorts-side: 4.5rem;
+    width: min(100cqw - 2 * var(--shorts-side), var(--frame-height) * var(--shorts-ratio, 0.5625));
+    height: min(
+      var(--frame-height),
+      (100cqw - 2 * var(--shorts-side)) /
+      var(--shorts-ratio, 0.5625)
+    );
+    border-radius: 0.75rem;
+  }
+
+  /* The empty first column is as wide as the actions, so the frame itself stays in the middle. */
+  .shorts-slide-content {
+    display: grid;
+    grid-template-columns: 3.5rem auto 3.5rem;
+  }
+
+  .shorts-frame {
+    grid-column: 2;
+  }
+
+  .shorts-info {
+    padding-inline-end: 1rem;
+  }
+
+  .shorts-actions {
+    position: static;
+    padding-bottom: 0.5rem;
+  }
+
+  .shorts-action {
+    color: var(--color-fg);
+  }
+
+  .shorts-action-icon {
+    width: 3rem;
+    height: 3rem;
+    background: var(--color-surface-strong);
+    filter: none;
+  }
+
+  .shorts-action-icon svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  .shorts-action:not(:disabled):hover .shorts-action-icon {
+    background: var(--color-surface-soft);
+  }
+
+  .shorts-action-caption {
+    color: var(--color-fg-soft);
+    text-shadow: none;
+  }
+
+  @container shorts (min-width: 44rem) {
+    .shorts-frame {
+      --shorts-side: 10rem;
+    }
+
+    .shorts-navigation {
+      display: flex;
+    }
+  }
+
+  .shorts-backdrop {
+    display: none;
+  }
+
+  .shorts-panel {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    background: none;
+    transition: none;
+  }
+
+  .shorts-panel:not([data-open]) {
+    transform: none;
+    transition: visibility 0s 300ms;
+  }
+
+  .shorts-panel-body {
+    width: calc(var(--shorts-panel-width) - 1.5rem);
+    height: calc(100% - var(--shorts-gap) - var(--shorts-peek));
+    margin-top: var(--shorts-gap);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shorts-viewport,
+  .shorts-panel,
+  .shorts-backdrop,
+  .shorts-info,
+  .shorts-actions,
+  .shorts-action svg {
+    animation: none;
+    transition: none;
+  }
+}

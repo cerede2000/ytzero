@@ -1,0 +1,31 @@
+clone:
+  git:
+    image: woodpeckerci/plugin-git:2.12.1@sha256:b8d2401997be68ec25d62bd753fe5d30236e029fe007a5e823177e0e485ae205
+    settings:
+      partial: false
+      depth: 0
+      fetch-target-branch: true
+
+when:
+  - event: push
+    branch: [dev, main]
+  - event: pull_request
+  - event: manual
+
+steps:
+  - name: validate
+    image: node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    commands:
+      - |
+        set -eu
+        npm install --global bun@1.4.4 deno@2.9.2
+        bun install --frozen-lockfile
+        bun audit --audit-level=high
+        bun run check
+        bun run check:versions
+        bun run check:docs
+        bun run check:jsr
+        bun run test:coverage
+        bun run build
+        bun run test:consumer
+        node --input-type=module --eval 'const mod = await import("./dist/index.js"); if (typeof mod.TypeTypeMsePlayer !== "function") process.exit(1)'

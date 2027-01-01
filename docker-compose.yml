@@ -1,0 +1,17 @@
+services:
+  sabr-test:
+    image: ghcr.io/cerede2000/sabr-test:latest
+    init: true
+    shm_size: 1gb
+    mem_limit: 2g
+    ports:
+      - "${SABR_TEST_PORT:-8099}:8090"
+    environment:
+      SABR_SESSION_BYTE_BUDGET_MB: "256"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+coverage/
+tmp/
+.DS_Store
+*.tsbuildinfo
+apps/web/src/paraglide/
+.env

@@ -1,0 +1,49 @@
+.vds-menu-items[data-submenu] {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.vds-quality-menu .vds-menu-items[data-submenu],
+.vds-audio-menu .vds-menu-items[data-submenu],
+.vds-danmaku-menu .vds-menu-items[data-submenu] {
+  align-items: stretch;
+  justify-content: flex-start;
+  max-height: min(44svh, 18rem);
+  overflow-y: auto;
+}
+
+@media (pointer: coarse) {
+  [data-view-type="video"] .vds-menu-items[data-root]:not([data-placement]) {
+    right: 0.75rem;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+    left: 0.75rem;
+    max-height: min(60svh, 22rem);
+    overflow-y: auto;
+  }
+}
+
+.vds-captions {
+  --media-cue-backdrop: none;
+  --media-cue-bg: rgb(0 0 0 / var(--media-user-text-bg-opacity, 0.7));
+}
+
+.vds-captions [data-part="cue-display"] {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .vds-video-layout[data-lg] .vds-volume-slider {
+    margin-left: var(--gap, 10px);
+    opacity: 1;
+    visibility: visible;
+    max-width: var(--video-volume-slider-max-width, 72px);
+  }
+}
+
+:where(div):has(> [data-media-player][data-fullscreen]) {
+  border-radius: 0;
+  overflow: visible;
+}

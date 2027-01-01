@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Banc d'essai SABR</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Banc d'essai SABR</h1>
+  <span id="pill" class="pill" role="status">Indisponible</span>
+</header>
+<main>
+  <div id="acceptance" class="banner" role="status" hidden></div>
+  <form id="form" autocomplete="off">
+    <input id="link" type="text" placeholder="Collez un lien YouTube" aria-label="Lien YouTube" spellcheck="false" autofocus>
+    <button type="submit" class="primary">Lire</button>
+  </form>
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <section id="player" class="player" aria-label="Lecteur vidéo">
+    <div id="stage" class="stage">
+      <video id="video" playsinline></video>
+      <img id="poster" class="poster" alt="" hidden>
+      <div id="step" class="step" role="status" hidden></div>
+      <button id="bigplay" type="button" class="bigplay" aria-label="Lire la vidéo" hidden>&#9654;</button>
+      <div class="controls">
+        <div id="seek" class="seek" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+          <div class="track"><div id="buffered" class="buffered"></div><div id="played" class="played"></div><div id="marks"></div></div>
+          <div id="thumb" class="thumb"></div>
+          <div id="tip" class="tip" hidden></div>
+        </div>
+        <div class="row">
+          <button id="play" type="button" aria-label="Lecture">&#9654;</button>
+          <span id="time" class="time">0:00 / 0:00</span>
+          <button id="mute" type="button" aria-label="Couper le son">Son</button>
+          <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+          <span class="spacer"></span>
+          <select id="quality" aria-label="Qualité vidéo" disabled></select>
+          <select id="subs" aria-label="Sous-titres" hidden></select>
+          <select id="speed" aria-label="Vitesse de lecture">
+            <option value="0.25">0.25</option>
+            <option value="0.5">0.5</option>
+            <option value="0.75">0.75</option>
+            <option value="1" selected>Normal</option>
+            <option value="1.25">1.25</option>
+            <option value="1.5">1.5</option>
+            <option value="1.75">1.75</option>
+            <option value="2">2</option>
+          </select>
+          <select id="track" aria-label="Piste audio" hidden></select>
+          <label class="check"><input id="audioonly" type="checkbox"> Audio seul</label>
+          <label class="check"><input id="loop" type="checkbox"> Boucle</label>
+          <button id="pip" type="button" aria-label="Image dans l'image">PiP</button>
+          <button id="fullscreen" type="button" aria-label="Plein écran">Plein écran</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="meta"><h2 id="title"></h2><p id="chapter"></p><p id="author"></p></div>
+
+  <section aria-labelledby="mh">
+    <h2 id="mh">Mesures</h2>
+    <dl id="measures"></dl>
+  </section>
+
+  <details id="journal">
+    <summary>Journal du moteur</summary>
+    <pre id="log" tabindex="0"></pre>
+  </details>
+  <button id="copy" type="button">Copier le rapport</button>
+  <span id="copied" role="status"></span>
+  <textarea id="report" rows="8" aria-label="Rapport à copier" readonly hidden></textarea>
+</main>
+</body>
+</html>

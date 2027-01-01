@@ -1,0 +1,94 @@
+.waiting-tv {
+  position: relative;
+  width: min(290px, 46vw);
+  aspect-ratio: 1;
+}
+
+.waiting-tv > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.waiting-tv-screen {
+  position: absolute;
+  left: 14.5%;
+  top: 30%;
+  width: 43%;
+  height: 49.5%;
+  overflow: hidden;
+  background: #050506;
+}
+
+.waiting-tv-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.18) 2px 4px),
+    radial-gradient(transparent 55%, rgb(0 0 0 / 0.45));
+}
+
+.waiting-tv-picture {
+  animation: waiting-tv-roll 0.2s 0.12s linear backwards;
+}
+
+.waiting-tv-knob {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.28s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.waiting-tv-antenna {
+  transform-origin: 128px 72px;
+  transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.waiting-tv-entering {
+  animation: waiting-tv-enter 0.45s ease-out;
+}
+
+.waiting-tv-leaving {
+  animation: waiting-tv-leave 0.3s ease-in forwards;
+}
+
+@keyframes waiting-tv-roll {
+  from {
+    transform: translateY(-38%);
+  }
+  60% {
+    transform: translateY(9%);
+  }
+}
+
+@keyframes waiting-tv-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes waiting-tv-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-tv-picture,
+  .waiting-tv-entering {
+    animation: none;
+  }
+
+  .waiting-tv-knob,
+  .waiting-tv-antenna {
+    transition: none;
+  }
+
+  .waiting-tv-leaving {
+    animation-duration: 0.01s;
+  }
+}
