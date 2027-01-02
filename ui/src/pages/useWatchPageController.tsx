@@ -354,6 +354,14 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   // downloads_only they are locked to local files, otherwise plain YouTube.
   const watchMode = downloadsEnabled && !isChildProfile ? downloadWatchMode : "youtube";
   const streamingEnabled = experimentalStreaming && !isChildProfile && !skipStreaming;
+
+  // Warm the SABR chunks as soon as we know streaming is the default path,
+  // so the dynamic imports run in parallel with the video fetch.
+  useEffect(() => {
+    if (streamingEnabled && defaultWatchSource(settings?.player_default_source) === "stream") {
+      void import("../sabrRuntime");
+    }
+  }, [streamingEnabled, settings?.player_default_source]);
   const playerKind = resolvePlayerKind({
     hasVideo: !!matchingVideo,
     isLocal: matchingVideo?.local_source === 1,

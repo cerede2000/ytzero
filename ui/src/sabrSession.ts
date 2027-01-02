@@ -269,14 +269,12 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   const closed = () => phase === "done";
 
   async function run(): Promise<void> {
-    const found = await env.fetchOptions(abort.signal);
+    const [found, factory] = await Promise.all([env.fetchOptions(abort.signal), env.loadEngine()]);
     if (closed()) return;
     menu = found.isLive ? null : buildSabrMenu(found, { preferAv1, maxQuality: env.maxQuality, canPlay: env.canPlay });
     if (!menu) return fail();
     options = found;
     publish();
-    const factory = await env.loadEngine();
-    if (closed()) return;
     // As for a file: a saved position in the last seconds starts the video over.
     const startAt = position < found.durationMs / 1000 - 5 ? position : 0;
     position = startAt;
