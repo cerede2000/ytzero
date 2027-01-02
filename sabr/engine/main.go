@@ -29,6 +29,8 @@ type Server struct {
 	tokenURL string
 	probe    *http.Client
 	verdict  verdict
+	sponsor  *sponsorBlock
+	dlSem    chan struct{}
 
 	// generations holds the token generation each playback session was opened with, by session id.
 	mu          sync.Mutex
@@ -45,7 +47,7 @@ func env(key, def string) string {
 func newServer(tokenURL string, out io.Writer) *Server {
 	log := newLogger(out)
 	s := &Server{Log: log, tokenURL: strings.TrimRight(tokenURL, "/"), probe: &http.Client{Timeout: 3 * time.Second},
-		verdict: verdict{now: time.Now}, generations: map[string]string{},
+		verdict: verdict{now: time.Now}, generations: map[string]string{}, sponsor: newSponsorBlock(), dlSem: make(chan struct{}, 2),
 		Sabr: sabr.NewStore(sabr.Options{TokenURL: tokenURL, Idle: time.Minute, BudgetBytes: config.SessionBudget()})}
 	s.Sabr.SetOnFirstRound(func(videoID string, t sabr.RoundTiming) {
 		log.Info("sabr_first_round", "videoId", videoID, "round", t.Round, "reused", t.Reused, "connMs", t.ConnMs, "tlsMs", t.TLSMs, "firstByteMs", t.FirstByteMs,
@@ -58,6 +60,9 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	s.sabrRoutes(mux)
 	mux.HandleFunc("GET /api/video", s.video)
+	mux.HandleFunc("GET /api/sponsorblock", s.sponsorblockHandler)
+	mux.HandleFunc("GET /api/download/formats", s.downloadFormats)
+	mux.HandleFunc("GET /api/download/video", s.downloadVideo)
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	return mux

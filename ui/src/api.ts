@@ -661,6 +661,17 @@ export const api = {
     http<{ ok: true; added: number }>("/channels/assign-all", { method: "POST", body: JSON.stringify({ user_id }) }),
 
   sponsorblock: async (videoId: string, categories: string[]): Promise<SponsorSegment[]> => {
+    try {
+      const res = await fetch(`/api/videos/${videoId}/sabr/sponsorblock`);
+      if (res.ok) {
+        const data = (await res.json()) as { segments: { startTime: number; endTime: number; category: string; action: string; uuid?: string }[]; available: boolean };
+        if (data.available && data.segments.length > 0) {
+          return data.segments
+            .filter((s) => categories.includes(s.category))
+            .map((s) => ({ segment: [s.startTime, s.endTime] as [number, number], category: s.category, actionType: s.action, UUID: s.uuid ?? "" }));
+        }
+      }
+    } catch { /* fall through to direct API */ }
     const qs = new URLSearchParams({ videoID: videoId, categories: JSON.stringify(categories) });
     const res = await fetch(`https://sponsor.ajay.app/api/skipSegments?${qs}`);
     if (res.status === 404) return [];

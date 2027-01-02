@@ -93,6 +93,29 @@ export function registerSabrRoutes(
     return forward(context, `/api/video?id=${videoId}`, { timeoutMs: 25_000 });
   });
 
+  api.get("/videos/:id/sabr/sponsorblock", async (context) => {
+    const videoId = context.req.param("id");
+    if (!VIDEO_ID.test(videoId) || !await available()) return unavailable(context);
+    return forward(context, `/api/sponsorblock?videoId=${videoId}`, { timeoutMs: 5_000 });
+  });
+
+  api.get("/videos/:id/sabr/download/formats", async (context) => {
+    if (await isChildUser(currentUserId(context))) return context.json({ error: "not allowed" }, 403);
+    const videoId = context.req.param("id");
+    if (!VIDEO_ID.test(videoId) || !await available()) return unavailable(context);
+    return forward(context, `/api/download/formats?v=${videoId}`, { timeoutMs: 15_000 });
+  });
+
+  api.get("/videos/:id/sabr/download/video", async (context) => {
+    if (await isChildUser(currentUserId(context))) return context.json({ error: "not allowed" }, 403);
+    const videoId = context.req.param("id");
+    if (!VIDEO_ID.test(videoId) || !await available()) return unavailable(context);
+    const url = new URL(context.req.url);
+    const videoItag = url.searchParams.get("videoItag") ?? "";
+    const audioItag = url.searchParams.get("audioItag") ?? "";
+    return forward(context, `/api/download/video?v=${videoId}&videoItag=${videoItag}&audioItag=${audioItag}`, { timeoutMs: 660_000 });
+  });
+
   api.all("/sabr/playback/*", async (context) => {
     const userId = currentUserId(context);
     if (await isChildUser(userId)) return context.json({ error: "not allowed" }, 403);
