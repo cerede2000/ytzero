@@ -508,6 +508,28 @@ api.get("/videos/:id", async (c) => {
   }
   const [video] = await attachTags(uid, [row]);
 
+  // Fast path: return just the video row so the player can start immediately.
+  // The page fetches related videos separately with ?related_only=1.
+  if (c.req.query("quick") === "1") {
+    const [channelPlayerRow, downloadsAllowed] = await Promise.all([
+      database.prepare(
+        "SELECT playback_speed, caption_mode, caption_language FROM user_channels WHERE user_id = ? AND channel_id = ?"
+      ).get(uid, row.channel_id) as Promise<{ playback_speed: string | null; caption_mode: string | null; caption_language: string | null } | null>,
+      isChildUser(uid).then((child) => !child),
+    ]);
+    (video as any).channel_playback_speed = channelPlayerRow?.playback_speed ?? null;
+    (video as any).channel_caption_mode = channelPlayerRow?.caption_mode ?? null;
+    (video as any).channel_caption_language = channelPlayerRow?.caption_language ?? null;
+    return c.json({
+      video,
+      related: [],
+      related_external: [],
+      downloads_allowed: downloadsAllowed,
+      downloads_enabled: downloadsAllowed && await profileDownloadsEnabled(uid),
+      related_pending: true,
+    });
+  }
+
   // Collect all tag IDs for this video (direct + via channel)
   const tagRows = await database.prepare(`
     SELECT DISTINCT x.tag_id FROM (

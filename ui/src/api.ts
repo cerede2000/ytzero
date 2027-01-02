@@ -373,7 +373,7 @@ export const api = {
   testNotificationDelivery: () => http<{ ok: true }>("/notification-preferences/delivery/test", { method: "POST", body: "{}" }),
   live: () => http<{ videos: Video[] }>("/live"),
   channelLive: (id: string) => http<{ videos: Video[] }>(`/channels/${id}/live`),
-  video: (id: string) => sharedGet<{ video: Video; related: Video[]; related_external?: SearchResult[]; related_pending?: boolean; downloads_allowed?: boolean; downloads_enabled?: boolean }>(`video:${id}`, `/videos/${id}`),
+  video: (id: string, quick?: boolean) => sharedGet<{ video: Video; related: Video[]; related_external?: SearchResult[]; related_pending?: boolean; downloads_allowed?: boolean; downloads_enabled?: boolean }>(`video:${id}${quick ? ":q" : ""}`, `/videos/${id}${quick ? "?quick=1" : ""}`),
   videoSuggestions: (id: string, refresh = false) =>
     http<{ suggestions: SearchResult[]; downloads_allowed?: boolean; downloads_enabled?: boolean }>(`/videos/${id}/suggestions${refresh ? "?refresh=1" : ""}`),
   /** `limit` overrides the profile's comment count; "Load more" asks for a larger one. */

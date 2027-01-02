@@ -381,7 +381,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // would play a second of video at someone who asked not to see any.
     // Nothing else needs it: the embed plays from the browser and can start
     // while the row is still being imported.
-    playerPending: audioModeRequested && !matchingVideo && !videoUnavailable,
+    playerPending: !matchingVideo && !videoUnavailable && (audioModeRequested || (defaultWatchSource(settings?.player_default_source) === "stream" && !videoMissing)),
   });
   const downloadFeedbackKind = downloadReadyToReload ? "ready" : downloadRequestError || downloadStatus === "error" ? "error" : downloadStatus === "downloading" ? "downloading" : "queued";
   const downloadFeedbackVisible = downloadReadyToReload || downloadRequestError || downloadStatus === "queued" || downloadStatus === "downloading" || downloadStatus === "error";
@@ -797,25 +797,30 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       watchedVisitRef.current = id;
       api.watch(id, routePlaybackQueue ?? undefined).catch(() => {});
     };
+    // Fast path: fetch just the video row so the player can start immediately.
+    // Related videos load in the background and fill in when ready.
     api
-      .video(id)
+      .video(id, true)
       .then((r) => {
         if (cancelled) return;
         setVideo(r.video);
         recordVisit();
-        if (suggestionsFor.current !== id) {
-          setRelated(withSuggestions(r.related, r.related_external, { allowed: r.downloads_allowed, enabled: r.downloads_enabled }));
-          setRelatedFromYoutube((r.related_external?.length ?? 0) > 0);
-        }
-        setRelatedPending(Boolean(r.related_pending));
-        // External video already in DB but its RSS siblings were cleared:
-        // refresh them in the background so the "related" panel refills.
-        if (r.video.external && r.video.local_source !== 1 && r.related.length === 0) {
-          api.videoInfo(id, true)
-            .then(() => api.video(id))
-            .then((r2) => { if (!cancelled && suggestionsFor.current !== id) setRelated(withSuggestions(r2.related, r2.related_external, { allowed: r2.downloads_allowed, enabled: r2.downloads_enabled })); })
-            .catch(() => {});
-        }
+        setRelatedPending(true);
+        // Now load related videos in the background (full response).
+        api.video(id).then((full) => {
+          if (cancelled) return;
+          if (suggestionsFor.current !== id) {
+            setRelated(withSuggestions(full.related, full.related_external, { allowed: full.downloads_allowed, enabled: full.downloads_enabled }));
+            setRelatedFromYoutube((full.related_external?.length ?? 0) > 0);
+          }
+          setRelatedPending(Boolean(full.related_pending));
+          if (full.video.external && full.video.local_source !== 1 && full.related.length === 0) {
+            api.videoInfo(id, true)
+              .then(() => api.video(id))
+              .then((r2) => { if (!cancelled && suggestionsFor.current !== id) setRelated(withSuggestions(r2.related, r2.related_external, { allowed: r2.downloads_allowed, enabled: r2.downloads_enabled })); })
+              .catch(() => {});
+          }
+        }).catch(() => {});
       })
       .catch((e: Error) => {
         if (cancelled) return;
@@ -825,18 +830,14 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
             .then((r) => {
               if (cancelled) return;
               setVideoInfo(r.info);
-              // Video was just inserted as external — fetch the full Video object
               return api.video(id).then((full) => {
                 if (cancelled) return;
                 setVideo(full.video);
-                // The import has just created the row, so the visit has
-                // somewhere to point now.
                 recordVisit();
                 if (suggestionsFor.current !== id) setRelated(withSuggestions(full.related, full.related_external, { allowed: full.downloads_allowed, enabled: full.downloads_enabled }));
                 setRelatedPending(Boolean(full.related_pending));
                 setMissingVideoId(null);
                 setVideoInfo(null);
-                recordVisit();
               });
             })
             .catch(() => { if (!cancelled) setVideoUnavailable(true); });
