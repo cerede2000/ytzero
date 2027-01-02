@@ -369,6 +369,13 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       void import("../sabrRuntime");
     }
   }, [streamingEnabled, settings?.player_default_source]);
+
+  const nextVideoId = upNextVideo?.video_id;
+  useEffect(() => {
+    if (!streamingEnabled || !nextVideoId) return;
+    void import("../sabrPrefetch").then(({ prefetchSabrOptions }) => prefetchSabrOptions(nextVideoId)).catch(() => {});
+  }, [streamingEnabled, nextVideoId]);
+
   const playerKind = resolvePlayerKind({
     hasVideo: !!matchingVideo,
     isLocal: matchingVideo?.local_source === 1,

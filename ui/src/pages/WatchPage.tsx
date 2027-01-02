@@ -329,7 +329,7 @@ export default function WatchPage() {
                   neither it nor fullscreen is lost when a playlist or queue advances. */}
               <div ref={ytWrapRef} className="watch-player-yt" hidden={!youtubeMounted} tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
               {audioActive && <div className="watch-audio-badge">{t("playerAudioModeBadge")}</div>}
-              {audioActive && video ? (
+              {audioActive && playerKind !== "stream" && video ? (
                 <Suspense fallback={null}><AudioModePlayer
                     key={`${video.video_id}-${video.live_status}-audio-${sharedStartSeconds}`}
                     ref={playerRef}
@@ -365,6 +365,7 @@ export default function WatchPage() {
                   ref={playerRef}
                   fullscreenRef={playerWrapRef}
                   durationSeconds={colonDurationToSeconds(video.duration)}
+                  audioOnly={audioActive}
                   onError={exitStreaming} onExitStreaming={watchTogetherTransportLocked ? undefined : exitStreaming}
                   exitStreamingLabel={t("watchExitStreaming")}
                   onControlsVisibleChange={setPlayerControlsVisible}

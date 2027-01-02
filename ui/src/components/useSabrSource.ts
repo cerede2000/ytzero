@@ -16,7 +16,7 @@ export interface SabrRequest {
  * whichever of the two currently owns the element, so the player has one path.
  */
 export function useSabrSource({
-  request, videoId, mediaRef, startSeconds, autoplay, forceMute, onBusy, onFallback,
+  request, videoId, mediaRef, startSeconds, autoplay, forceMute, onBusy, onFallback, audioOnly = false,
 }: {
   /** Asked for when the player mounts; taking it away hands over to the ordinary source. */
   request: SabrRequest | undefined;
@@ -27,8 +27,10 @@ export function useSabrSource({
   forceMute: (video: HTMLVideoElement) => void;
   onBusy: (busy: boolean) => void;
   onFallback: () => void;
+  audioOnly?: boolean;
 }) {
   const [wanted] = useState(() => Boolean(request));
+  const [modeSwitching, setModeSwitching] = useState(false);
   // Once SABR has failed for a video it is not tried again while this player lives.
   const [failed, setFailed] = useState<{ videoId: string; resume: SabrResume; progressive?: boolean } | null>(null);
   // Bumped to start over when a page comes back from the back/forward cache.
@@ -91,6 +93,20 @@ export function useSabrSource({
   const requested = Boolean(request);
   useEffect(() => { if (!requested) sessionRef.current?.fail(); }, [requested]);
 
+  const appliedAudioOnly = useRef(false);
+  const modeRevision = useRef(0);
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!session || !active) { appliedAudioOnly.current = audioOnly; return; }
+    if (appliedAudioOnly.current === audioOnly) return;
+    const rev = ++modeRevision.current;
+    setModeSwitching(true);
+    session.setAudioOnly(audioOnly)
+      .then(() => { if (rev === modeRevision.current) appliedAudioOnly.current = audioOnly; })
+      .catch(() => {})
+      .finally(() => { if (rev === modeRevision.current) setModeSwitching(false); });
+  }, [audioOnly, active]);
+
   // Stable for the life of the player, so the player's listeners may close over it.
   const [transport] = useState(() => createSabrTransport({ session: sessionRef, resume: resumeRef, media: mediaRef }));
   const stage: FallbackStage = !active && failed?.videoId === videoId && failed ? (failed.progressive ? "progressive" : "hls") : null;
@@ -124,6 +140,7 @@ export function useSabrSource({
     transport,
     active,
     stage,
+    modeSwitching,
     /** How the current fallback source was handed the element. */
     handoff: stage ? failed?.resume : undefined,
     /** The direct HLS stream failed as well: the progressive one takes over where it was. */

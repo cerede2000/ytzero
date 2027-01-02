@@ -2,7 +2,7 @@ import type { TypeTypeMseConfig, TypeTypeMsePlayer } from "@typetype/mse";
 
 export type SabrEngine = Pick<
   TypeTypeMsePlayer,
-  "load" | "play" | "pause" | "seek" | "setQuality" | "on" | "snapshot" | "destroy" | "isApplyingTransientMediaState"
+  "load" | "play" | "pause" | "seek" | "setQuality" | "setAudioOnly" | "on" | "snapshot" | "destroy" | "isApplyingTransientMediaState"
 >;
 
 export type SabrEngineFactory = (config: TypeTypeMseConfig, onSession: (sessionId: string) => void) => SabrEngine;

@@ -17,7 +17,7 @@ function canPlay(mimeType: string): boolean {
 const optionsCache = new Map<string, { options: SabrOptions; at: number }>();
 const OPTIONS_TTL = 120_000;
 
-function cachedFetchOptions(videoId: string, signal: AbortSignal): Promise<SabrOptions> {
+export function cachedFetchOptions(videoId: string, signal: AbortSignal): Promise<SabrOptions> {
   const hit = optionsCache.get(videoId);
   if (hit && Date.now() - hit.at < OPTIONS_TTL) return Promise.resolve(hit.options);
   return http<SabrOptions>(`/videos/${encodeURIComponent(videoId)}/sabr/options`, { signal }, { suppressAuthenticationNavigation: true })

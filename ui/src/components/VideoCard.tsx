@@ -319,6 +319,7 @@ export function VideoCard({
 
   const schedulePreview = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || previewTimerRef.current != null || previewActive) return;
+    void import("../sabrPrefetch").then(({ prefetchSabrOptions }) => prefetchSabrOptions(video.video_id)).catch(() => {});
     const mode = readVideoCardPreviewMode();
     const downloaded = downloadStatus === "done";
     if (mode === "off" || (mode === "downloaded" && !downloaded) || selectable || readOnly || withoutLibraryRow || actionPreview

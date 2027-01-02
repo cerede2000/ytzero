@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { HLS_LOAD_POLICY } from "../hlsLoadPolicy";
 import {
   shouldUseNativeVideoHls,
   videoHlsRecoveryAction,
@@ -164,6 +165,7 @@ export function useVideoHlsSource({
       let sourceLoaded = false;
       let pendingRecovery: RecoverySnapshot | null = null;
       const instance = new Hls({
+        ...HLS_LOAD_POLICY,
         autoStartLoad: false,
         backBufferLength: 60,
         enableWorker: true,
@@ -171,6 +173,7 @@ export function useVideoHlsSource({
         maxBufferLength: 30,
         maxBufferSize: 32 * 1024 * 1024,
         maxMaxBufferLength: 60,
+        startLevel: -1, // auto: hls.js measures and picks
         startPosition,
       });
       hls = instance;

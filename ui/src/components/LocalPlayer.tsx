@@ -128,6 +128,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   hls?: boolean;
   /** Play through SABR first; the direct HLS stream, then `src`, take over when that cannot play. */
   sabr?: SabrRequest;
+  /** When true the SABR engine strips the video track (audio-only via MSE). */
+  audioOnly?: boolean;
   liveLabel?: string;
   durationSeconds?: number;
   onError?: () => void;
@@ -178,6 +180,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   live = false,
   hls: hlsRequested = live,
   sabr: sabrRequest,
+  audioOnly = false,
   liveLabel,
   durationSeconds,
   onError,
@@ -241,6 +244,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     forceMute,
     onBusy: setBuffering,
     onFallback: () => { switchingRef.current = true; setBuffering(true); },
+    audioOnly,
   });
   const { transport } = sabr;
   const source = fallbackSource(sabr.stage, { src, hls: hlsRequested, hlsSrc: videoId ? api.directHlsUrl(videoId) : src });
@@ -1098,10 +1102,16 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           // it across Firefox seeks/media transitions near the end of a file.
           enforceLocalPlayerVolume(e.currentTarget, mediaVolume);
           if (switchingRef.current) return;
-          setCurrentTime(transport.mediaTime());
+          const t = transport.mediaTime();
+          setCurrentTime(t);
           updateBuffered();
-          // Seek through the transport so SABR keeps track of where playback is.
-          if (loopA !== null && loopB !== null && !transportLocked && transport.mediaTime() >= loopB) transport.seekMedia(loopA);
+          if (loopA !== null && loopB !== null && !transportLocked && t >= loopB) transport.seekMedia(loopA);
+          try {
+            const d = e.currentTarget.duration;
+            if ("mediaSession" in navigator && Number.isFinite(d) && d > 0) {
+              navigator.mediaSession.setPositionState({ duration: d, playbackRate: e.currentTarget.playbackRate, position: Math.min(t, d) });
+            }
+          } catch {}
         }}
         onVolumeChange={(e) => enforceLocalPlayerVolume(e.currentTarget, mediaVolume)}
         onProgress={updateBuffered}

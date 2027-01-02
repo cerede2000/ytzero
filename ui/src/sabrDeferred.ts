@@ -49,5 +49,6 @@ export function deferSabrSession(
     selectQuality: () => {},
     selectAudio: () => {},
     setPreferAv1: () => {},
+    setAudioOnly: () => Promise.resolve(),
   };
 }

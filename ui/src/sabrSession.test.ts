@@ -68,6 +68,7 @@ function harness({ autoplayRefused = false, ...environment }: Partial<SabrSessio
     snapshot: () => ({ sessionId: "current", state: "playing" }) as ReturnType<SabrEngine["snapshot"]>,
     destroy: () => { calls.destroyed++; video.currentTime = 0; video.readyState = 0; video.pause(); },
     isApplyingTransientMediaState: () => false,
+    setAudioOnly: () => Promise.resolve(),
   };
   const session = createSabrSession({
     video: video as unknown as SabrMedia,
@@ -99,7 +100,7 @@ function harness({ autoplayRefused = false, ...environment }: Partial<SabrSessio
   });
   return {
     session, video, calls, load, seeks, switches,
-    wait: (seconds: number) => { for (let second = 0; second < seconds; second++) tick(); },
+    wait: (seconds: number) => { for (let halves = 0; halves < seconds * 2; halves++) tick(); },
     fatal: () => fatal(),
     deadline: () => { if (!deadlineCancelled) deadline(); },
     view: () => view,
@@ -280,13 +281,13 @@ describe("createSabrSession", () => {
     expect(run.calls.formats).toEqual([136, 136]);
   });
 
-  test("gives up on playback that stands still for 10 seconds while wanted", async () => {
+  test("gives up on playback that stands still for 6 seconds while wanted", async () => {
     const run = await playing();
     run.video.currentTime = 95;
-    run.wait(1);
-    run.wait(9);
+    run.wait(0.5);
+    run.wait(5.5);
     expect(run.calls.fallbacks).toEqual([]);
-    run.wait(1);
+    run.wait(0.5);
     expect(run.calls.fallbacks).toEqual([{ position: 95, playing: true }]);
   });
 
@@ -296,7 +297,7 @@ describe("createSabrSession", () => {
     run.wait(60);
     run.session.play();
     for (let second = 0; second < 60; second++) {
-      if (second % 10 === 0) run.video.currentTime += 1;
+      if (second % 5 === 0) run.video.currentTime += 1;
       run.wait(1);
     }
     expect(run.calls.fallbacks).toEqual([]);
@@ -311,6 +312,77 @@ describe("createSabrSession", () => {
     change.session.selectQuality(change.view()!.rows[1]!);
     change.wait(16);
     expect(change.calls.fallbacks.length).toBe(1);
+  });
+});
+
+describe("createSabrSession recovery", () => {
+  async function delivering() {
+    const run = await playing();
+    run.video.dispatchEvent(new Event("canplay"));
+    run.video.currentTime = 95;
+    run.video.dispatchEvent(new Event("timeupdate"));
+    return run;
+  }
+
+  test("rebuilds the player twice at the same position, then falls back", async () => {
+    const run = await delivering();
+    for (const [attempt, backoff] of [1, 2].entries()) {
+      run.fatal();
+      await settle();
+      expect(run.session.time()).toBe(95);
+      run.wait(backoff - 0.5);
+      await settle();
+      expect(run.calls.created).toBe(attempt + 1);
+      run.wait(0.5);
+      await settle();
+      expect([run.calls.created, run.calls.config?.startTimeMs]).toEqual([attempt + 2, 95_000]);
+      run.video.currentTime = 95;
+    }
+    expect(run.calls.fallbacks).toEqual([]);
+    expect(run.calls.deleted).toEqual(["current", "current"]);
+    expect(run.video.paused).toBe(false);
+    run.fatal();
+    expect(run.calls.fallbacks).toEqual([{ position: 95, playing: true }]);
+  });
+
+  test("ignores what the discarded player still answers, and keeps a seek made meanwhile", async () => {
+    const run = await delivering();
+    run.session.seek(300);
+    run.fatal();
+    run.seeks[0]!.reject(new Error("422"));
+    run.session.seek(400);
+    await settle();
+    run.wait(1);
+    await settle();
+    expect(run.calls.config?.startTimeMs).toBe(400_000);
+    expect(run.calls.created).toBe(2);
+    expect(run.calls.fallbacks).toEqual([]);
+  });
+
+  test("builds nothing once closed during the backoff", async () => {
+    const run = await delivering();
+    run.fatal();
+    run.session.close();
+    run.wait(5);
+    await settle();
+    expect(run.calls.created).toBe(1);
+    expect(run.calls.fallbacks).toEqual([]);
+  });
+
+  test("nudges within the buffer without taking that for progress", async () => {
+    const run = await delivering();
+    run.video.buffered = { length: 1, start: () => 90, end: () => 120 };
+    run.wait(1);
+    expect(run.video.currentTime.toFixed(2)).toBe("95.10");
+    run.wait(6);
+    expect(run.calls.fallbacks.length).toBe(1);
+  });
+
+  test("steps over a small hole ahead", async () => {
+    const run = await delivering();
+    run.video.buffered = { length: 1, start: () => 95.5, end: () => 120 };
+    run.wait(1);
+    expect(run.video.currentTime.toFixed(2)).toBe("95.55");
   });
 });
 

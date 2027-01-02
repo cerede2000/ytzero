@@ -51,8 +51,15 @@ function isAbort(error: unknown): boolean {
 }
 
 /** Playback that is wanted and stands still this long, seeks and switches included, goes to the direct stream. */
-export const SABR_STALL_LIMIT_MS = 10_000;
-const STALL_TICK_MS = 1_000;
+export const SABR_STALL_LIMIT_MS = 6_000;
+const STALL_TICK_MS = 500;
+/** A hole in the buffer narrower than this is stepped over. */
+const MAX_GAP_SECONDS = 1;
+const NUDGE_SECONDS = 0.1;
+/** The player is rebuilt this many times before SABR is given up; stable playback earns them back. */
+const MAX_RECOVERIES = 2;
+const RECOVERY_BACKOFF_MS = 1_000;
+const RECOVERY_RESET_MS = 30_000;
 
 function repeat(callback: () => void, delayMs: number): () => void {
   const timer = setInterval(callback, delayMs);
@@ -65,9 +72,10 @@ function scheduleTimeout(callback: () => void, delayMs: number): () => void {
 }
 
 /**
- * One SABR playback on one element, from the options request to its end. Any
- * refusal, fatal error or missed start deadline ends it and reports where the
- * direct stream has to continue. It never retries.
+ * One SABR playback on one element, from the options request to its end. A
+ * player that fails after it has delivered media is rebuilt a limited number of
+ * times. Any other refusal, fatal error or missed start deadline ends it and
+ * reports where the direct stream has to continue.
  */
 export function createSabrSession(env: SabrSessionEnvironment) {
   const { video } = env;
@@ -91,6 +99,12 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   // Counted in ticks, so that a machine waking up from sleep is not a stall.
   let stalledMs = 0;
   let lastTime = 0;
+  let recoveryCount = 0;
+  let lastRecoveryAt = 0;
+  // Bumped when a player is discarded: whatever it still answers is ignored.
+  let generation = 0;
+  // Counted down by the stall watch, so that closing the session cancels it too.
+  let backoff: { leftMs: number; done: () => void } | null = null;
   let options: SabrOptions | null = null;
   let menu: SabrMenu | null = null;
   let preferAv1 = env.preferAv1;
@@ -133,16 +147,23 @@ export function createSabrSession(env: SabrSessionEnvironment) {
     cancelStallWatch();
     abort.abort();
     for (const [type, listener] of listeners) video.removeEventListener(type, listener);
-    offError();
-    const last = engine?.snapshot().sessionId;
-    engine?.destroy();
-    engine = null;
-    if (last) sessions.add(last);
-    for (const sessionId of [...sessions]) release(sessionId);
+    dropEngine();
     // The player asks for CORS on the element; the direct stream must load as it did before.
     if (crossOrigin === null) video.removeAttribute("crossorigin");
     else video.setAttribute("crossorigin", crossOrigin);
     return resume;
+  }
+
+  function dropEngine(): void {
+    const old = engine;
+    // Cleared first: the pause made by destroying it is not the viewer's.
+    engine = null;
+    offError();
+    offError = () => {};
+    const last = old?.snapshot().sessionId;
+    old?.destroy();
+    if (last) sessions.add(last);
+    for (const sessionId of [...sessions]) release(sessionId);
   }
 
   function fail(): void {
@@ -152,13 +173,39 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   const failUnlessAborted = (error: unknown) => { if (!isAbort(error)) fail(); };
   const cancelDeadline = (env.schedule ?? scheduleTimeout)(fail, SABR_START_DEADLINE_MS);
   const cancelStallWatch = (env.every ?? repeat)(() => {
+    if (backoff) {
+      backoff.leftMs -= STALL_TICK_MS;
+      if (backoff.leftMs > 0) return;
+      const { done } = backoff;
+      backoff = null;
+      stalledMs = 0;
+      return done();
+    }
     const advanced = !video.paused && !video.seeking && video.currentTime !== lastTime;
     lastTime = video.currentTime;
+    if (advanced && recoveryCount > 0 && Date.now() - lastRecoveryAt > RECOVERY_RESET_MS) recoveryCount = 0;
     // Before the first data the start deadline is the one watching.
     const watched = (phase === "ready" || hasData) && intent && !video.ended;
     stalledMs = watched && !advanced ? stalledMs + STALL_TICK_MS : 0;
     if (stalledMs >= SABR_STALL_LIMIT_MS) fail();
+    else if (stalledMs > 0) unstick();
   }, STALL_TICK_MS);
+
+  /** Standing still although nothing is being moved: step over a small hole, or nudge within the buffer. */
+  function unstick(): void {
+    if (!engine || phase !== "ready" || busy > 0 || video.paused || video.seeking || engine.isApplyingTransientMediaState()) return;
+    const at = video.currentTime;
+    for (let index = 0; index < video.buffered.length; index++) {
+      const start = video.buffered.start(index);
+      const end = video.buffered.end(index);
+      if (at >= start && end - at > 2 * NUDGE_SECONDS) video.currentTime = at + NUDGE_SECONDS;
+      else if (start > at && start - at < MAX_GAP_SECONDS) video.currentTime = start + 0.05;
+      else continue;
+      break;
+    }
+    // Our own move is not progress: the stall is still counted.
+    lastTime = video.currentTime;
+  }
 
   const activeRow = () => menu?.rows.find((row) => row.resolution === choice.resolution) ?? menu?.defaultQuality ?? null;
   const selectedAudio = () => (choice.audio ? menu?.audioByTrack.get(choice.audio) : undefined) ?? menu?.defaultAudio;
@@ -185,7 +232,11 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   // Counted as busy before the player is called, so that its own pause is not taken for the viewer's.
   function waitFor(start: () => Promise<void>, settled: () => void = () => {}): void {
     busy++;
-    start().catch(failUnlessAborted).finally(() => {
+    const owner = generation;
+    start().catch((error: unknown) => {
+      if (owner === generation && !isAbort(error)) engineFailed();
+    }).finally(() => {
+      if (owner !== generation) return;
       busy--;
       settled();
       if (busy === 0 && phase === "ready") env.onBusy(false);
@@ -221,7 +272,10 @@ export function createSabrSession(env: SabrSessionEnvironment) {
     seeking++;
     waitFor(() => owner.seek(Math.round(target * 1000)), () => {
       seeking--;
-      if (serial === seekSerial) pending = null;
+      if (serial === seekSerial) {
+        pending = null;
+        position = target;
+      }
       applyFormats();
     });
   }
@@ -268,6 +322,54 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   // Asked through a function: any await may have closed the session meanwhile.
   const closed = () => phase === "done";
 
+  /** Builds a player at `startAt` and returns its load. */
+  function startEngine(factory: SabrEngineFactory, first: NonNullable<ReturnType<typeof formats>>, startAt: number): Promise<void> {
+    applied = JSON.stringify(first);
+    const built = factory({ ...first, endpoint: env.endpoint, videoId: env.videoId, isLive: false, startTimeMs: Math.round(startAt * 1000) }, onSession);
+    engine = built;
+    offError = built.on("error", engineFailed);
+    const load = built.load();
+    // Before the session exists this only records that playback is wanted.
+    if (intent) built.play().catch(() => {});
+    return load;
+  }
+
+  function applyIntent(): void {
+    if (!intent && !video.paused) engine?.pause();
+    else if (intent && video.paused && !video.ended) startOrMute();
+  }
+
+  /** The player failed: rebuild it on the same element while that is worth trying, else give up. */
+  function engineFailed(): void {
+    if (phase !== "ready" || !engine || !hasData || recoveryCount >= MAX_RECOVERIES) return fail();
+    recoveryCount++;
+    lastRecoveryAt = Date.now();
+    position = time();
+    pending = position;
+    generation++;
+    busy = 0;
+    seeking = 0;
+    switching = false;
+    queuedSeek = null;
+    dropEngine();
+    env.onBusy(true);
+    waitFor(rebuild, applyFormats);
+  }
+
+  async function rebuild(): Promise<void> {
+    const attempt = generation;
+    await new Promise<void>((done) => { backoff = { leftMs: recoveryCount * RECOVERY_BACKOFF_MS, done }; });
+    const factory = await env.loadEngine();
+    if (closed() || attempt !== generation) return;
+    // Read now: a seek made while waiting has moved the target.
+    const load = startEngine(factory, formats()!, position);
+    const serial = seekSerial;
+    await load;
+    if (closed() || attempt !== generation) return;
+    if (serial === seekSerial) pending = null;
+    applyIntent();
+  }
+
   async function run(): Promise<void> {
     const [found, factory] = await Promise.all([env.fetchOptions(abort.signal), env.loadEngine()]);
     if (closed()) return;
@@ -279,19 +381,11 @@ export function createSabrSession(env: SabrSessionEnvironment) {
     const startAt = position < found.durationMs / 1000 - 5 ? position : 0;
     position = startAt;
     pending = null;
-    const first = formats()!;
-    applied = JSON.stringify(first);
-    engine = factory({ ...first, endpoint: env.endpoint, videoId: env.videoId, isLive: false, startTimeMs: Math.round(startAt * 1000) }, onSession);
-    offError = engine.on("error", fail);
-    const load = engine.load();
-    // Before the session exists this only records that playback is wanted.
-    if (intent) engine.play().catch(() => {});
-    await load;
+    await startEngine(factory, formats()!, startAt);
     if (closed()) return;
     phase = "ready";
     cancelDeadline();
-    if (!intent && !video.paused) engine.pause();
-    else if (intent && video.paused && !video.ended) startOrMute();
+    applyIntent();
     // A seek made while loading is the player's to finish; formats picked meanwhile are applied now.
     applyFormats();
     if (busy === 0) env.onBusy(false);
@@ -325,6 +419,13 @@ export function createSabrSession(env: SabrSessionEnvironment) {
       menu = options ? buildSabrMenu(options, { preferAv1, maxQuality: env.maxQuality, canPlay: env.canPlay }) : menu;
       publish();
       applyFormats();
+    },
+    setAudioOnly(audioOnly: boolean): Promise<void> {
+      if (phase === "done" || !engine) return Promise.reject(new Error("no engine"));
+      env.onBusy(true);
+      return engine.setAudioOnly(audioOnly).finally(() => {
+        if (phase !== "done") env.onBusy(false);
+      });
     },
   };
 }

@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { audioHlsBufferConfig, shouldFallbackFromHlsJs, shouldFallbackFromNativeHls, shouldStartProgressive } from "../audioMediaSourcePolicy";
+import { HLS_LOAD_POLICY } from "../hlsLoadPolicy";
 import { useMediaRelease } from "./useMediaRelease";
 
 let hlsModuleCache: Promise<typeof import("hls.js")> | null = null;
@@ -99,7 +100,7 @@ export function useAudioMediaSource({
         if (!attachProgressive()) fatal();
         return;
       }
-      const instance = new Hls(audioHlsBufferConfig(live));
+      const instance = new Hls({ ...audioHlsBufferConfig(live), ...HLS_LOAD_POLICY, startLevel: -1 });
       hls = instance;
       source = "hls-js";
       instance.loadSource(playlistSrc);
