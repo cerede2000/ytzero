@@ -14,6 +14,16 @@ function canPlay(mimeType: string): boolean {
   return source?.isTypeSupported(mimeType) === true;
 }
 
+const optionsCache = new Map<string, { options: SabrOptions; at: number }>();
+const OPTIONS_TTL = 120_000;
+
+function cachedFetchOptions(videoId: string, signal: AbortSignal): Promise<SabrOptions> {
+  const hit = optionsCache.get(videoId);
+  if (hit && Date.now() - hit.at < OPTIONS_TTL) return Promise.resolve(hit.options);
+  return http<SabrOptions>(`/videos/${encodeURIComponent(videoId)}/sabr/options`, { signal }, { suppressAuthenticationNavigation: true })
+    .then((options) => { optionsCache.set(videoId, { options, at: Date.now() }); return options; });
+}
+
 type BrowserEnvironment = Pick<SabrSessionEnvironment, "videoId" | "maxQuality" | "preferAv1" | "forceMute" | "onView" | "onBusy" | "onFallback">;
 
 export function startSabrSession(video: HTMLVideoElement, environment: BrowserEnvironment, start: SabrResume, deadlineAt: number) {
@@ -23,10 +33,9 @@ export function startSabrSession(video: HTMLVideoElement, environment: BrowserEn
     start,
     endpoint: `${location.origin}/api`,
     canPlay,
-    fetchOptions: (signal) => http<SabrOptions>(`/videos/${encodeURIComponent(environment.videoId)}/sabr/options`, { signal }, { suppressAuthenticationNavigation: true }),
+    fetchOptions: (signal) => cachedFetchOptions(environment.videoId, signal),
     loadEngine: () => loadSabrEngine(video),
     deleteSession: deleteSabrSession,
-    // The deadline has been running since the player asked for this code.
     schedule: (callback) => {
       const timer = setTimeout(callback, Math.max(0, deadlineAt - Date.now()));
       return () => clearTimeout(timer);

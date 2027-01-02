@@ -2,6 +2,12 @@ import { useEffect, type RefObject } from "react";
 import { audioHlsBufferConfig, shouldFallbackFromHlsJs, shouldFallbackFromNativeHls, shouldStartProgressive } from "../audioMediaSourcePolicy";
 import { useMediaRelease } from "./useMediaRelease";
 
+let hlsModuleCache: Promise<typeof import("hls.js")> | null = null;
+
+export function warmHlsModule(): void {
+  if (!hlsModuleCache) hlsModuleCache = import("hls.js");
+}
+
 export function useAudioMediaSource({
   audioRef,
   autoplay,
@@ -86,7 +92,8 @@ export function useAudioMediaSource({
       };
     }
 
-    void import("hls.js").then(({ default: Hls }) => {
+    if (!hlsModuleCache) hlsModuleCache = import("hls.js");
+    void hlsModuleCache.then(({ default: Hls }) => {
       if (cancelled || !audioRef.current) return;
       if (!Hls.isSupported()) {
         if (!attachProgressive()) fatal();

@@ -65,6 +65,11 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const routeStartAt = Number((location.state as { startAt?: unknown } | null)?.startAt);
   const resumeAtSeconds = Number.isFinite(routeStartAt) && routeStartAt > 0 ? routeStartAt : 0;
   const routePreview = resolveWatchRoutePreview(location.state, id);
+  const routeVideoRef = useRef<Video | null>(null);
+  routeVideoRef.current = (() => {
+    const v = (location.state as { watchVideo?: Video } | null)?.watchVideo;
+    return v && v.video_id === id ? v : null;
+  })();
   const routePlaybackQueue = useMemo<PlaybackQueueContext | null>(() => {
     const stateQueue = (location.state as { playbackQueue?: unknown } | null)?.playbackQueue;
     if (isPlaybackQueueContext(stateQueue)) return stateQueue;
@@ -100,6 +105,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const videoMissing = missingVideoId === id;
   const [videoInfo, setVideoInfo] = useState<VideoInfo | null>(null);
   const [related, setRelated] = useState<Video[]>([]);
+  const relatedRef = useRef<Video[]>(related);
+  relatedRef.current = related;
   const [relatedPending, setRelatedPending] = useState(false);
   /**
    * Which video the panel on screen belongs to, once YouTube has answered.
@@ -781,7 +788,11 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    setVideo(null);
+    // If the video is already known (from the related list or the navigation
+    // state), use it right away so the player stays up instead of flashing a
+    // black rectangle while the server round-trip completes.
+    const cached = relatedRef.current.find((v) => v.video_id === id) ?? routeVideoRef.current;
+    setVideo(cached ?? null);
     setMissingVideoId(null);
     setRelatedPending(false);
     suggestionsFor.current = null;
@@ -795,16 +806,12 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     archivedRef.current = false;
     setVideoUnavailable(false);
     window.scrollTo(0, 0);
-    // A history row can only point at a video the library has. Opening a
-    // search or live result creates that row on demand, so the visit is sent
-    // once the video has loaded, never while the route is still resolving.
-    // React StrictMode re-runs effects in development: record one visit per
-    // actual route transition instead of inserting duplicate history rows.
     const recordVisit = () => {
       if (isIncognitoMode() || watchedVisitRef.current === id) return;
       watchedVisitRef.current = id;
       api.watch(id, routePlaybackQueue ?? undefined).catch(() => {});
     };
+    if (cached) recordVisit();
     // Fast path: fetch just the video row so the player can start immediately.
     // Related videos load in the background and fill in when ready.
     api
@@ -812,7 +819,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       .then((r) => {
         if (cancelled) return;
         setVideo(r.video);
-        recordVisit();
+        if (!cached) recordVisit();
         setRelatedPending(true);
         // Now load related videos in the background (full response).
         api.video(id).then((full) => {
@@ -866,6 +873,9 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
    * making it here costs nothing and the player finds the work already under
    * way — or done.
    */
+  useEffect(() => {
+    if (audioModeAvailable) void import("../components/useAudioMediaSource").then((m) => m.warmHlsModule());
+  }, [audioModeAvailable]);
   const warmedAudioRef = useRef<string | null>(null);
   useEffect(() => {
     if (!id || !audioModeRequested || warmedAudioRef.current === id) return;

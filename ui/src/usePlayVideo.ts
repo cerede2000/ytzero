@@ -23,9 +23,8 @@ export function usePlayVideo(): PlayVideo {
         playbackQueue,
         fromStart: options?.fromStart,
         audio: options?.audio,
-        // What the card was already showing, so the page is not empty while a
-        // video that is not in the library yet is imported.
         watchPreview: createWatchRoutePreview(video),
+        watchVideo: video,
       },
     },
   ), [navigate]);
