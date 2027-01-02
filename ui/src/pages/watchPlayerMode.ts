@@ -80,15 +80,13 @@ export function resolvePlayerKind(input: {
   // A video with no muxed/progressive format routes here (sourceChoice "wait") to
   // download-and-play; checked first so it works whichever default is set.
   if (input.hasVideo && input.sourceChoice === "wait") return "waiting";
-  // When streaming applies, the default source decides: "stream" opens on the
-  // stream; "youtube" (default) uses the embed and only drops to a stream when
-  // the embed can't play (iframeFallback). With streaming off, the watchMode
-  // preference below takes over.
-  if (canStream) {
-    if ((input.defaultSource ?? "youtube") === "stream") return "stream";
-    if (input.iframeFallback) return "stream";
-    return "youtube";
-  }
+  // When streaming is on and every other condition is met (the video exists,
+  // the user has not explicitly chosen YouTube on this page, and the source
+  // wasn't locked to YouTube by a child profile or a sourceChoice), always
+  // use the stream player. The SABR bench never shows an iframe, and this
+  // matches that reference: the defaultSource setting distinguishes SABR from
+  // direct-stream at the render level, not at the routing level.
+  if (canStream) return "stream";
   if (input.hasVideo && input.watchMode === "download" && input.sourceChoice !== "youtube") return "waiting";
   if (input.hasVideo && input.watchMode === "ask" && input.sourceChoice === "undecided") return "choice";
   return "youtube";
@@ -123,7 +121,8 @@ export function youtubeEmbedMounted(state: {
   videoUnavailable: boolean;
   playerKind: PlayerKind;
   playerTargetId: string | null | undefined;
+  streamingEnabled?: boolean;
 }): boolean {
   return state.shellReady && !state.audioActive && !state.restrictedPlayer && !state.videoUnavailable
-    && (state.playerKind === "youtube" || !state.playerTargetId);
+    && (state.playerKind === "youtube" || (!state.playerTargetId && !state.streamingEnabled));
 }

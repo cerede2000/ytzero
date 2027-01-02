@@ -398,12 +398,11 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // — a dead end presented as the outcome, when the direct stream was always
     // going to be the answer.
     iframeFallback: embedKnownToRefuse(iframeFallback, matchingVideo?.embeddable),
-    // Only audio mode waits. It needs the row twice over — to know whether it
-    // is even allowed, and to ask the server for the track — so the embed
-    // would play a second of video at someone who asked not to see any.
-    // Nothing else needs it: the embed plays from the browser and can start
-    // while the row is still being imported.
-    playerPending: !matchingVideo && !videoUnavailable && (audioModeRequested || (streamingEnabled && (settings === null || defaultWatchSource(settings.player_default_source) === "stream") && !videoMissing)),
+    // Audio mode and streaming both need the video row before they can start,
+    // so wait rather than mounting an iframe that will be replaced moments
+    // later. Audio needs the row to know whether it is allowed and to fetch
+    // the track; streaming needs it to open the SABR or direct-stream session.
+    playerPending: !matchingVideo && !videoUnavailable && (audioModeRequested || streamingEnabled),
   });
   const downloadFeedbackKind = downloadReadyToReload ? "ready" : downloadRequestError || downloadStatus === "error" ? "error" : downloadStatus === "downloading" ? "downloading" : "queued";
   const downloadFeedbackVisible = downloadReadyToReload || downloadRequestError || downloadStatus === "queued" || downloadStatus === "downloading" || downloadStatus === "error";
@@ -1145,7 +1144,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const restrictedPlayer = membersOnlyNotice || privateVideoNotice;
   // A page that has given up on the video swaps the embed for a notice, which the embed would
   // otherwise outlive: youtubeEmbedMounted says no then, so the effect owning the embed destroys it.
-  const youtubeMounted = youtubeEmbedMounted({ shellReady, audioActive, restrictedPlayer: Boolean(restrictedPlayer), videoUnavailable: Boolean(videoUnavailable), playerKind, playerTargetId });
+  const youtubeMounted = youtubeEmbedMounted({ shellReady, audioActive, restrictedPlayer: Boolean(restrictedPlayer), videoUnavailable: Boolean(videoUnavailable), playerKind, playerTargetId, streamingEnabled });
   const youtubePlayer = useWatchYouTubePlayer({
     enabled: youtubeMounted,
     target: playerKind === "youtube" && playerTargetId ? {

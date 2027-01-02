@@ -53,13 +53,16 @@ describe("resolvePlayerKind", () => {
   });
 
   describe("experimental streaming", () => {
-    test("defaults to the YouTube embed even when streaming is enabled", () => {
-      // Embed-first is the default; streaming only exists as a fallback here.
-      expect(resolvePlayerKind({ ...base, streamingEnabled: true })).toBe("youtube");
-      expect(resolvePlayerKind({ ...base, streamingEnabled: true, watchMode: "download" })).toBe("youtube");
+    test("always uses the stream player when streaming is enabled", () => {
+      expect(resolvePlayerKind({ ...base, streamingEnabled: true })).toBe("stream");
+      expect(resolvePlayerKind({ ...base, streamingEnabled: true, watchMode: "download" })).toBe("stream");
     });
 
-    test("does not let a stale library row own the streaming player", () => {
+    test("waits for the video row when streaming is active and the row is pending", () => {
+      expect(resolvePlayerKind({ ...base, hasVideo: false, streamingEnabled: true, playerPending: true })).toBe("loading");
+    });
+
+    test("falls back to youtube only when the video is truly unavailable", () => {
       expect(resolvePlayerKind({ ...base, hasVideo: false, streamingEnabled: true })).toBe("youtube");
     });
 
@@ -170,8 +173,8 @@ describe("embedKnownToRefuse", () => {
   test("sends a known refusal to the stream before the iframe is mounted, and an unknown one to the embed", () => {
     const streaming = { ...base, streamingEnabled: true };
     expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, 0) })).toBe("stream");
-    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, null) })).toBe("youtube");
-    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, 1) })).toBe("youtube");
+    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, null) })).toBe("stream");
+    expect(resolvePlayerKind({ ...streaming, iframeFallback: embedKnownToRefuse(false, 1) })).toBe("stream");
   });
 });
 
@@ -199,6 +202,13 @@ describe("youtubeEmbedMounted", () => {
       expect(youtubeEmbedMounted({ ...mounted, playerKind })).toBe(false);
       expect(youtubeEmbedMounted({ ...mounted, playerKind, playerTargetId: null })).toBe(true);
     }
+  });
+
+  test("is not mounted during loading when streaming is enabled", () => {
+    for (const playerKind of ["loading", "stream", "local", "choice", "waiting", "blocked"] as const) {
+      expect(youtubeEmbedMounted({ ...mounted, playerKind, playerTargetId: null, streamingEnabled: true })).toBe(false);
+    }
+    expect(youtubeEmbedMounted({ ...mounted, playerKind: "youtube", streamingEnabled: true })).toBe(true);
   });
 });
 
