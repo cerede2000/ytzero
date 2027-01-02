@@ -45,7 +45,7 @@ function harness({ autoplayRefused = false, ...environment }: Partial<SabrSessio
   const seeks: Array<ReturnType<typeof deferred> & { ms: number }> = [];
   const switches: Array<ReturnType<typeof deferred>> = [];
   let tick = () => {};
-  const calls = { created: 0, destroyed: 0, optionRequests: 0, muted: 0, deleted: [] as string[], fallbacks: [] as SabrResume[], formats: [] as number[], config: null as null | { startTimeMs?: number; videoItag: number } };
+  const calls = { created: 0, destroyed: 0, optionRequests: 0, muted: 0, deleted: [] as string[], fallbacks: [] as SabrResume[], formats: [] as number[], config: null as null | { startTimeMs?: number; videoItag: number }, audioOnly: [] as boolean[] };
   let intent = false;
   let fatal = () => {};
   let deadline = () => {};
@@ -68,7 +68,7 @@ function harness({ autoplayRefused = false, ...environment }: Partial<SabrSessio
     snapshot: () => ({ sessionId: "current", state: "playing" }) as ReturnType<SabrEngine["snapshot"]>,
     destroy: () => { calls.destroyed++; video.currentTime = 0; video.readyState = 0; video.pause(); },
     isApplyingTransientMediaState: () => false,
-    setAudioOnly: () => Promise.resolve(),
+    setAudioOnly: (on: boolean) => { calls.audioOnly.push(on); return Promise.resolve(); },
   };
   const session = createSabrSession({
     video: video as unknown as SabrMedia,
@@ -452,5 +452,33 @@ describe("trackCreatedSessions", () => {
       if (original) Object.defineProperty(globalThis, name, original);
       else Reflect.deleteProperty(globalThis, name);
     }
+  });
+});
+
+describe("setAudioOnly", () => {
+  test("calls engine.setAudioOnly via waitFor", async () => {
+    const run = await playing();
+    run.session.setAudioOnly(true);
+    await settle();
+    expect(run.calls.audioOnly).toEqual([true]);
+  });
+
+  test("rejects when session is closed", async () => {
+    const run = await playing();
+    run.session.close();
+    let rejected = false;
+    run.session.setAudioOnly(true).catch(() => { rejected = true; });
+    await settle();
+    expect(rejected).toBe(true);
+  });
+
+  test("tracks current state for recovery re-application", async () => {
+    const run = await playing();
+    run.session.setAudioOnly(true);
+    await settle();
+    expect(run.calls.audioOnly).toEqual([true]);
+    run.session.setAudioOnly(false);
+    await settle();
+    expect(run.calls.audioOnly).toEqual([true, false]);
   });
 });

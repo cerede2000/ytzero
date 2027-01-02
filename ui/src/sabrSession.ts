@@ -105,6 +105,7 @@ export function createSabrSession(env: SabrSessionEnvironment) {
   let generation = 0;
   // Counted down by the stall watch, so that closing the session cancels it too.
   let backoff: { leftMs: number; done: () => void } | null = null;
+  let currentAudioOnly = false;
   let options: SabrOptions | null = null;
   let menu: SabrMenu | null = null;
   let preferAv1 = env.preferAv1;
@@ -367,6 +368,7 @@ export function createSabrSession(env: SabrSessionEnvironment) {
     await load;
     if (closed() || attempt !== generation) return;
     if (serial === seekSerial) pending = null;
+    if (currentAudioOnly && engine) await engine.setAudioOnly(true).catch(() => {});
     applyIntent();
   }
 
@@ -422,10 +424,9 @@ export function createSabrSession(env: SabrSessionEnvironment) {
     },
     setAudioOnly(audioOnly: boolean): Promise<void> {
       if (phase === "done" || !engine) return Promise.reject(new Error("no engine"));
-      env.onBusy(true);
-      return engine.setAudioOnly(audioOnly).finally(() => {
-        if (phase !== "done") env.onBusy(false);
-      });
+      currentAudioOnly = audioOnly;
+      waitFor(() => engine!.setAudioOnly(audioOnly));
+      return Promise.resolve();
     },
   };
 }

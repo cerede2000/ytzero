@@ -1109,7 +1109,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           try {
             const d = e.currentTarget.duration;
             if ("mediaSession" in navigator && Number.isFinite(d) && d > 0) {
-              navigator.mediaSession.setPositionState({ duration: d, playbackRate: e.currentTarget.playbackRate, position: Math.min(t, d) });
+              navigator.mediaSession.setPositionState({ duration: d, playbackRate: e.currentTarget.playbackRate || 1, position: Math.min(t, d) });
             }
           } catch {}
         }}
