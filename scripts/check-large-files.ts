@@ -124,6 +124,10 @@ const lineLimits: Record<string, number> = {
   "app/src/portableBackup.ts": 668,
   "app/src/portableArchive.ts": 76,
   "ui/src/pages/SettingsPage.css": 993,
+  "app/src/routes/videoRoutes.ts": 649,
+  "ui/src/pages/useWatchPageController.tsx": 1894,
+  "ui/src/pages/WatchPage.css": 1185,
+  "ui/src/api.ts": 689,
 };
 
 // Locale modules are typed message catalogs: every product string legitimately

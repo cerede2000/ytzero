@@ -26,9 +26,19 @@ export function trackCreatedSessions(engine: unknown, onSession: (sessionId: str
   };
 }
 
+// The module import is cached so it downloads once; each call still creates a
+// fresh factory bound to the caller's video element.
+let moduleCache: Promise<typeof import("@typetype/mse")> | null = null;
+
+/** Kick off the chunk download without binding to any element yet. */
+export function warmSabrEngine(): void {
+  if (!moduleCache) moduleCache = import("@typetype/mse");
+}
+
 /** The player's code is its own chunk: nothing loads it until a video actually asks for SABR. */
 export async function loadSabrEngine(video: HTMLVideoElement): Promise<SabrEngineFactory> {
-  const { TypeTypeMsePlayer } = await import("@typetype/mse");
+  if (!moduleCache) moduleCache = import("@typetype/mse");
+  const { TypeTypeMsePlayer } = await moduleCache;
   return (config, onSession) => {
     const engine = new TypeTypeMsePlayer(video, config);
     trackCreatedSessions(engine, onSession);

@@ -1,17 +1,12 @@
 /** Everything of SABR playback but the player's own code, loaded only by a video that asks for it. */
 import { http } from "./apiHttp";
 import type { SabrResume } from "./sabrDeferred";
-import { deleteSabrSession, loadSabrEngine } from "./sabrEngine";
+import { deleteSabrSession, loadSabrEngine, warmSabrEngine } from "./sabrEngine";
 import type { SabrOptions } from "./sabrFormats";
 import { createSabrSession, type SabrSessionEnvironment } from "./sabrSession";
 
-// Kick off the engine chunk download as soon as this module loads, so it
-// runs in parallel with fetchOptions instead of waiting for it.
-let engineWarm: ReturnType<typeof loadSabrEngine> | null = null;
-function warmEngine(video: HTMLVideoElement) {
-  if (!engineWarm) engineWarm = loadSabrEngine(video);
-  return engineWarm;
-}
+// Kick off the @typetype/mse chunk download as soon as this module loads.
+warmSabrEngine();
 
 // iOS Safari exposes only the managed variant.
 function canPlay(mimeType: string): boolean {
@@ -29,7 +24,7 @@ export function startSabrSession(video: HTMLVideoElement, environment: BrowserEn
     endpoint: `${location.origin}/api`,
     canPlay,
     fetchOptions: (signal) => http<SabrOptions>(`/videos/${encodeURIComponent(environment.videoId)}/sabr/options`, { signal }, { suppressAuthenticationNavigation: true }),
-    loadEngine: () => warmEngine(video),
+    loadEngine: () => loadSabrEngine(video),
     deleteSession: deleteSabrSession,
     // The deadline has been running since the player asked for this code.
     schedule: (callback) => {

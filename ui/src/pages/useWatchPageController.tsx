@@ -389,7 +389,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // would play a second of video at someone who asked not to see any.
     // Nothing else needs it: the embed plays from the browser and can start
     // while the row is still being imported.
-    playerPending: !matchingVideo && !videoUnavailable && (audioModeRequested || (defaultWatchSource(settings?.player_default_source) === "stream" && !videoMissing)),
+    playerPending: !matchingVideo && !videoUnavailable && (audioModeRequested || (streamingEnabled && (settings === null || defaultWatchSource(settings.player_default_source) === "stream") && !videoMissing)),
   });
   const downloadFeedbackKind = downloadReadyToReload ? "ready" : downloadRequestError || downloadStatus === "error" ? "error" : downloadStatus === "downloading" ? "downloading" : "queued";
   const downloadFeedbackVisible = downloadReadyToReload || downloadRequestError || downloadStatus === "queued" || downloadStatus === "downloading" || downloadStatus === "error";

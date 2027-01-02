@@ -509,7 +509,7 @@ api.get("/videos/:id", async (c) => {
   const [video] = await attachTags(uid, [row]);
 
   // Fast path: return just the video row so the player can start immediately.
-  // The page fetches related videos separately with ?related_only=1.
+  // The page fetches related videos separately with a second call.
   if (c.req.query("quick") === "1") {
     const [channelPlayerRow, downloadsAllowed] = await Promise.all([
       database.prepare(
