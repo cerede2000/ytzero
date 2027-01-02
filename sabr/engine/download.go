@@ -50,7 +50,7 @@ func (s *Server) downloadFormats(w http.ResponseWriter, r *http.Request) {
 		VideoCodec string `json:"videoCodec"`
 		Width      int    `json:"width"`
 		Height     int    `json:"height"`
-		Size       int64  `json:"size"`
+		Size       int64  `json:"size,omitempty"`
 	}
 	audio := info.SelectAudio(0, "")
 	if audio == nil {

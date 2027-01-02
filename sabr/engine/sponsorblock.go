@@ -39,10 +39,12 @@ const (
 var sponsorCategories = `["sponsor","intro","outro","interaction","poi_highlight","selfpromo","music_offtopic","preview","filler"]`
 
 type sponsorBlock struct {
-	client *http.Client
-	mu     sync.Mutex
-	until  time.Time
-	cache  sync.Map
+	client    *http.Client
+	mu        sync.Mutex
+	until     time.Time
+	cache     sync.Map
+	lastSweep time.Time
+	fetchSem  chan struct{}
 }
 
 type sponsorEntry struct {
@@ -51,7 +53,7 @@ type sponsorEntry struct {
 }
 
 func newSponsorBlock() *sponsorBlock {
-	return &sponsorBlock{client: &http.Client{Timeout: sponsorTimeout}}
+	return &sponsorBlock{client: &http.Client{Timeout: sponsorTimeout}, fetchSem: make(chan struct{}, 4)}
 }
 
 func (sb *sponsorBlock) segments(ctx context.Context, id string) sponsorResult {
@@ -68,6 +70,13 @@ func (sb *sponsorBlock) segments(ctx context.Context, id string) sponsorResult {
 	}
 	done := make(chan sponsorResult, 1)
 	go func() {
+		select {
+		case sb.fetchSem <- struct{}{}:
+		default:
+			done <- sponsorResult{segments: []sponsorSegment{}}
+			return
+		}
+		defer func() { <-sb.fetchSem }()
 		bg, cancel := context.WithTimeout(context.Background(), sponsorTimeout)
 		defer cancel()
 		segs, err := sb.fetch(bg, id)
@@ -94,13 +103,22 @@ func (sb *sponsorBlock) segments(ctx context.Context, id string) sponsorResult {
 }
 
 func (sb *sponsorBlock) remember(id string, segs []sponsorSegment) {
-	sb.cache.Range(func(k, v any) bool {
-		if time.Since(v.(sponsorEntry).at) >= sponsorTTL {
-			sb.cache.Delete(k)
-		}
-		return true
-	})
-	sb.cache.Store(id, sponsorEntry{segments: segs, at: time.Now()})
+	now := time.Now()
+	sb.mu.Lock()
+	needsSweep := now.Sub(sb.lastSweep) >= 5*time.Minute
+	if needsSweep {
+		sb.lastSweep = now
+	}
+	sb.mu.Unlock()
+	if needsSweep {
+		sb.cache.Range(func(k, v any) bool {
+			if now.Sub(v.(sponsorEntry).at) >= sponsorTTL {
+				sb.cache.Delete(k)
+			}
+			return true
+		})
+	}
+	sb.cache.Store(id, sponsorEntry{segments: segs, at: now})
 }
 
 func (s *Server) sponsorblockHandler(w http.ResponseWriter, r *http.Request) {
