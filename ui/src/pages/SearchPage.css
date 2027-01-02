@@ -1,5 +1,6 @@
 /* ---------- search results ---------- */
 .search-page { max-width: 800px; margin: 0 auto; }
+.search-hide-shorts { justify-content: flex-end; }
 .search-results-section { margin-top: 28px; }
 .search-local-videos-section { margin-top: 28px; }
 .search-results-header { margin-bottom: 12px; color: var(--text-2); font-size: 14px; font-weight: 600; }

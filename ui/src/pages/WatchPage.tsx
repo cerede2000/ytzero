@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Share2,
   SkipForward,
+  ThumbsDown,
   ThumbsUp,
   Trash2,
   Undo2,
@@ -37,7 +38,7 @@ import { isShort } from "../shortVideos";
 import VideoQuickActions from "../components/VideoQuickActions";
 import { api, SB_CATEGORIES } from "../api";
 import { resolvePlaybackSpeeds } from "../../../shared/playbackSpeeds";
-import { formatPlaylistVideoCount, formatTimeAgo, formatViewsCount } from "../i18n";
+import { compactNumber, formatPlaylistVideoCount, formatTimeAgo, formatViewsCount } from "../i18n";
 import TagChip from "../components/TagChip";
 import LocalPlayer from "../components/LocalPlayer";
 import { sabrRequest } from "./watchPlayerMode";
@@ -70,11 +71,12 @@ import WatchLiveChat, { type WatchLiveChatPlacement } from "../components/watch/
 import { useMediaQuery } from "../useMediaQuery";
 import { colonDurationToSeconds, formatWatchTime } from "./watchRuntime";
 import { useWatchPageController } from "./useWatchPageController";
+import { useDislikeCount } from "./useDislikeCount";
 import WatchPlayerFeedback from "./WatchPlayerFeedback";
 import { useProfileAudioMode } from "../audioModePreference";
 import { useAppliedVideoCardActionConfig } from "../videoCardActionConfig";
 const TranscriptDialog = lazy(() => import("../components/TranscriptDialog"));
-import AudioModePlayer from "../components/AudioModePlayer";
+const AudioModePlayer = lazy(() => import("../components/AudioModePlayer"));
 // TV playback controls load only where the browser can use them: Google Cast
 // in Chromium on secure pages, AirPlay in Safari. Hidden until device testing
 // is finished; the server-side media tickets stay available.
@@ -133,6 +135,7 @@ export default function WatchPage() {
   }, [activeVideoId, focusAudioActive, focusPlayerKind, focusPlayerWrapRef, playerReady]);
   // Matches WatchPage.css: at this width the side column drops below the main one.
   const singleColumn = useMediaQuery("(max-width: 1280px)");
+  const dislikeData = useDislikeCount(controller?.video?.video_id);
   if (!controller) return null;
   const {
     activePlaylistItemRef,
@@ -325,8 +328,9 @@ export default function WatchPage() {
               {/* Stays in the tree between videos: the iframe inside is reused, so
                   neither it nor fullscreen is lost when a playlist or queue advances. */}
               <div ref={ytWrapRef} className="watch-player-yt" hidden={!youtubeMounted} tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
+              {audioActive && <div className="watch-audio-badge">{t("playerAudioModeBadge")}</div>}
               {audioActive && video ? (
-                  <AudioModePlayer
+                <Suspense fallback={null}><AudioModePlayer
                     key={`${video.video_id}-${video.live_status}-audio-${sharedStartSeconds}`}
                     ref={playerRef}
                     playlistSrc={video.live_status === "live"
@@ -345,7 +349,7 @@ export default function WatchPage() {
                     keyboardSeekSeconds={keyboardSeekSeconds}
                     onEnded={video.live_status === "live" ? undefined : handleEnded} onReload={reload}
                     onNext={canPlayNextVideo ? playNextVideo : undefined} onPrevious={canPlayPreviousVideo ? playPreviousVideo : undefined}
-                  />
+                  /></Suspense>
               ) : (privateVideoNotice || membersOnlyNotice) && video ? (
                 <WatchRestrictedPlayer
                   kind={privateVideoNotice ? "private" : "members"}
@@ -636,6 +640,11 @@ export default function WatchPage() {
               <ThumbsUp fill={video.liked === 1 ? "currentColor" : "none"} />
               <span className="btn-label">{t("like")}</span>
             </Button>
+            {dislikeData && dislikeData.dislikes > 0 && (
+              <span className="watch-dislike-count" title={t("dislikeCount")}>
+                <ThumbsDown size={16} /> {compactNumber(dislikeData.dislikes, language)}
+              </span>
+            )}
             <WatchPlayerModeToggle placement="actions" active={audioActive} available={audioModeAvailable} audioLabel={t("playerAudioMode")} videoLabel={t("playerAudioModeExit")} onToggle={(active) => { capturePlaybackPosition(); setAudioMode(active); }} />
             {castSupported && <Suspense fallback={null}>
               <WatchCastControl

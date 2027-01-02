@@ -51,7 +51,7 @@ function isAbort(error: unknown): boolean {
 }
 
 /** Playback that is wanted and stands still this long, seeks and switches included, goes to the direct stream. */
-export const SABR_STALL_LIMIT_MS = 15_000;
+export const SABR_STALL_LIMIT_MS = 10_000;
 const STALL_TICK_MS = 1_000;
 
 function repeat(callback: () => void, delayMs: number): () => void {

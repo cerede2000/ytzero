@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import confetti from "canvas-confetti";
 import { emit, emitToast, subscribe } from "../events";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
 import { flushProgressWrite, queueProgressWrite } from "../progressWriteQueue";
@@ -1712,7 +1711,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     const next = video.liked !== 1;
     if (next && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const rect = likeButtonRef.current?.getBoundingClientRect();
-      confetti({
+      import("canvas-confetti").then((m) => m.default({
         particleCount: 90,
         spread: 65,
         startVelocity: 36,
@@ -1723,7 +1722,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
               y: (rect.top + rect.height / 2) / window.innerHeight,
             }
           : { x: 0.5, y: 0.65 },
-      });
+      })).catch(() => {});
     }
     setVideo((prev) => prev ? { ...prev, liked: next ? 1 : null } : prev);
     try {

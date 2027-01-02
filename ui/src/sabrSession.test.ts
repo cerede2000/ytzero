@@ -280,11 +280,11 @@ describe("createSabrSession", () => {
     expect(run.calls.formats).toEqual([136, 136]);
   });
 
-  test("gives up on playback that stands still for 15 seconds while wanted", async () => {
+  test("gives up on playback that stands still for 10 seconds while wanted", async () => {
     const run = await playing();
     run.video.currentTime = 95;
     run.wait(1);
-    run.wait(14);
+    run.wait(9);
     expect(run.calls.fallbacks).toEqual([]);
     run.wait(1);
     expect(run.calls.fallbacks).toEqual([{ position: 95, playing: true }]);

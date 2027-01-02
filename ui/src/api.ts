@@ -320,6 +320,7 @@ export const api = {
     http<{ ok: true; queue: { status: Video["status"]; bucket: Bucket | null } | null }>(`/videos/${id}/download${profileId ? `?profile_id=${profileId}` : ""}`, { method: "DELETE" }),
   pinDownload: (id: string, pinned: boolean, profileId?: number) =>
     http<{ ok: true; download: VideoDownload | null }>(`/videos/${id}/download/pin${profileId ? `?profile_id=${profileId}` : ""}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
+  dislikes: (videoId: string) => http<{ likes: number; dislikes: number; viewCount: number }>(`/videos/${videoId}/dislikes`),
   streamUrl: (id: string) => `/api/videos/${id}/stream`,
   /** `{ preparing: true }` while the server is still making the previews: ask again later. */
   videoTrickplay: (id: string) => http<TrickplayInfo | { preparing: true }>(`/videos/${id}/trickplay`),

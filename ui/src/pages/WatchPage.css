@@ -88,6 +88,19 @@
 .watch-player-yt:focus { outline: none; }
 /* Nothing to show until the embed has been created. */
 .watch-player-yt:empty { display: none; }
+.watch-audio-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  z-index: 5;
+  pointer-events: none;
+}
 @media (max-width: 640px) {
   /* Let the player use the mobile viewport gutter-to-gutter while the title,
      actions and description below retain the content padding. */
@@ -113,6 +126,13 @@
   }
 }
 .watch-actions .dl-done { color: #7ee08a; }
+.watch-dislike-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.6));
+  font-size: 13px;
+}
 .watch-download-feedback-region {
   display: grid;
   grid-template-rows: 0fr;

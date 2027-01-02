@@ -330,6 +330,26 @@
 }
 .lp-btn:hover { opacity: 1; background: rgba(255, 255, 255, 0.14); }
 .lp-btn.active { opacity: 1; background: rgba(255, 255, 255, 0.2); }
+.lp-loop-marker {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--accent, #0a5fff);
+  z-index: 3;
+  pointer-events: none;
+}
+.lp-loop-range {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: color-mix(in srgb, var(--accent, #0a5fff) 35%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+.lp-loop-btn { position: relative; }
+.lp-loop-active { color: var(--accent, #0a5fff) !important; }
+.lp-loop-label { font-size: 9px; position: absolute; top: -2px; right: -2px; font-weight: 700; }
 .lp-time {
   font-size: 12.5px;
   color: rgba(255, 255, 255, 0.95);

@@ -616,4 +616,12 @@ api.get("/videos/:id/suggestions", async (c) => {
   });
 });
 
+api.get("/videos/:id/dislikes", async (c) => {
+  const videoId = c.req.param("id");
+  if (!/^[\w-]{11}$/.test(videoId)) return c.json({ error: "invalid id" }, 400);
+  const { fetchDislikeCount } = await import("../returnYouTubeDislike");
+  const data = await fetchDislikeCount(videoId);
+  return c.json(data ?? { likes: 0, dislikes: 0, viewCount: 0 });
+});
+
 }

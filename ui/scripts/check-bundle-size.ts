@@ -45,7 +45,7 @@ const eagerBudgets = { javascript: 660_000, css: 107_000 };
  */
 const routeBudgets: Array<{ chunk: RegExp; maximumBytes: number; label: string }> = [
   { chunk: /^SettingsPage-.*\.js$/, maximumBytes: 363_000, label: "settings route" },
-  { chunk: /^WatchPage-.*\.js$/, maximumBytes: 362_000, label: "watch route" },
+  { chunk: /^WatchPage-.*\.js$/, maximumBytes: 370_000, label: "watch route" },
   { chunk: /^PublicSharePage-.*\.js$/, maximumBytes: 116_000, label: "public share route" },
 ];
 

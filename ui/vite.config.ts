@@ -15,6 +15,7 @@ export default defineConfig({
           if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "react";
           if (id.includes("node_modules/lucide-react")) return "lucide";
           if (id.includes("/vendor/typetype-mse/")) return "typetype-mse";
+          if (id.includes("node_modules/hls.js")) return "hls";
         },
       },
     },

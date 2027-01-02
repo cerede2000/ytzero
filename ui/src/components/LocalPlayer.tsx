@@ -1,6 +1,6 @@
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Settings, Volume2, VolumeX } from "lucide-react";
+import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Repeat, Settings, Volume2, VolumeX } from "lucide-react";
 import type { AvailableSubtitle, SponsorSegment, TrickplayInfo, VideoChapter, VideoSubtitle } from "../api";
 import { api, SB_CATEGORIES } from "../api";
 import { preferredSubtitle, subtitleLanguageLabel } from "../subtitleLanguages";
@@ -285,6 +285,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const transportLockedRef = useRef(false);
   transportLockedRef.current = Boolean(transportLocked);
   const [resolution, setResolution] = useState(0);
+  const [loopA, setLoopA] = useState<number | null>(null);
+  const [loopB, setLoopB] = useState<number | null>(null);
 
   // Seek-preview thumbnails exist only for downloaded files; the sheets are preloaded so hovering never waits.
   // While the server is still preparing them the player asks again now and then: the previews appear without
@@ -978,6 +980,18 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const progress = barDuration > 0 ? currentTime / barDuration : 0;
   const bufferedFrac = barDuration > 0 ? buffered / barDuration : 0;
 
+  // A, then B (kept in order), then clear.
+  const cycleLoop = () => {
+    if (loopA === null) setLoopA(currentTime);
+    else if (loopB === null) {
+      if (currentTime === loopA) return;
+      setLoopA(Math.min(loopA, currentTime));
+      setLoopB(Math.max(loopA, currentTime));
+    } else { setLoopA(null); setLoopB(null); }
+  };
+  const loopLabel = loopA === null ? t("playerLoopSetA") : loopB === null ? t("playerLoopSetB") : t("playerLoopClear");
+  const loopPercent = (seconds: number) => barDuration > 0 ? Math.min(100, (seconds / barDuration) * 100) : 0;
+
   const segments = useMemo(() => {
     if (barDuration <= 0) return [];
     return sbSegments.map((seg) => ({
@@ -1073,6 +1087,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           if (switchingRef.current) return;
           setCurrentTime(transport.mediaTime());
           updateBuffered();
+          // Seek through the transport so SABR keeps track of where playback is.
+          if (loopA !== null && loopB !== null && !transportLocked && transport.mediaTime() >= loopB) transport.seekMedia(loopA);
         }}
         onVolumeChange={(e) => enforceLocalPlayerVolume(e.currentTarget, mediaVolume)}
         onProgress={updateBuffered}
@@ -1158,6 +1174,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
               <div key={seg.key} className="lp-bar-segment" style={{ left: `${seg.left}%`, width: `${seg.width}%`, background: seg.color }} />
             ))}
             <div className="lp-bar-played" style={{ width: `${progress * 100}%` }} />
+            {loopA !== null && loopB !== null && (
+              <div className="lp-loop-range" style={{ left: `${loopPercent(loopA)}%`, width: `${loopPercent(loopB) - loopPercent(loopA)}%` }} />
+            )}
+            {loopA !== null && <div className="lp-loop-marker" style={{ left: `${loopPercent(loopA)}%` }} />}
+            {loopB !== null && <div className="lp-loop-marker" style={{ left: `${loopPercent(loopB)}%` }} />}
             {chapterTicks.map((tick) => (
               <div key={tick.key} className="lp-bar-chapter" style={{ left: `${tick.left}%` }} />
             ))}
@@ -1247,6 +1268,16 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           </Suspense>
           <button className="lp-btn" onClick={() => void takeScreenshot()} aria-label={`${t("playerScreenshot")} (S)`} disabled={buffering}>
             <Camera size={19} />
+          </button>
+          <button
+            className={`lp-btn lp-loop-btn${loopA !== null ? " lp-loop-active" : ""}`}
+            onClick={cycleLoop}
+            aria-label={loopLabel}
+            title={loopLabel}
+            disabled={transportLocked}
+          >
+            <Repeat size={18} />
+            {loopA !== null && <span className="lp-loop-label">{loopB !== null ? "A→B" : "A"}</span>}
           </button>
           {onToggleCinema && (
             <button

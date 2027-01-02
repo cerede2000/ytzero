@@ -810,6 +810,25 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
     ],
   },
+  {
+    // A profile's queue is read by status in queued order.
+    version: 126,
+    name: "user-videos-status-queued-index",
+    schemaHashes: {
+      "app/src/schema.sql": "659b745524f100afc662eb7657168f8d6dbe446514c7f950d611f97ec75b80f2",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/dailymotionSchema.sql": "6e43314a30a4f5038dfd3cc2f44df69dc48090be8c68be4315090846259cdc7a",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+      "app/src/invidiousSchema.sql": "1517520947654fdd48b5458535a706ed2ad15f786ac00d4aba6d4ef89e6183df",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_user_videos_status_queued ON user_videos(user_id, status, queued_at DESC)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_user_videos_status_queued ON user_videos(user_id, status, queued_at DESC)" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {

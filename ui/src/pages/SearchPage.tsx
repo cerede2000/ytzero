@@ -9,8 +9,9 @@ import { img } from "../img";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
 import { DelayedSkeleton, VideoGridSkeleton } from "../components/LoadingState";
-import { EmptyState, RevealList } from "../components/ui";
+import { EmptyState, RevealList, Switch } from "../components/ui";
 import { videoFromSearchResult } from "../searchResultVideo";
+import { colonDurationToSeconds } from "./watchRuntime";
 import { mergeByRank, providerPath, type ExternalSearch, type SearchProviderDescription } from "../searchProviderTypes";
 
 function normalizeSearchText(value: string) {
@@ -19,6 +20,15 @@ function normalizeSearchText(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+const HIDE_SHORTS_KEY = "search_hide_shorts";
+
+/** Search results from outside carry no Shorts flag, so a short duration stands in for it. */
+function isShortVideo(video: Video): boolean {
+  if (video.is_short === 1) return true;
+  const seconds = colonDurationToSeconds(video.duration);
+  return seconds !== undefined && seconds > 0 && seconds < 60;
 }
 
 function SearchChannelSkeleton() {
@@ -90,7 +100,13 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
   const [localLoadingMore, setLocalLoadingMore] = useState(false);
   const [localResultsExpanded, setLocalResultsExpanded] = useState(false);
   const [ytLoading, setYtLoading] = useState(false);
+  const [hideShorts, setHideShorts] = useState(() => localStorage.getItem(HIDE_SHORTS_KEY) === "1");
   const navigate = useNavigate();
+
+  const changeHideShorts = (hide: boolean) => {
+    localStorage.setItem(HIDE_SHORTS_KEY, hide ? "1" : "0");
+    setHideShorts(hide);
+  };
 
   /*
    * Which provider the reader is looking at, kept in the address.
@@ -312,6 +328,9 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
     navigate({ search: next.toString() }, { replace: true });
   };
 
+  const shownVideos = hideShorts ? videos.filter((video) => !isShortVideo(video)) : videos;
+  const shownYtVideos = hideShorts ? ytVideos.filter(({ video }) => !isShortVideo(video)) : ytVideos;
+
   if (!q) {
     return <EmptyState icon={<Search />} title={t("searchPlaceholder")} />;
   }
@@ -319,8 +338,9 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
   return (
     <div className="search-page">
       <p className="search-info">{t("searchResultsFor")} <b>{q}</b></p>
+      <Switch className="search-hide-shorts" checked={hideShorts} onCheckedChange={changeHideShorts} label={t("searchHideShorts")} />
 
-      {(localLoading || localChannels.length > 0 || videos.length > 0) && (
+      {(localLoading || localChannels.length > 0 || shownVideos.length > 0) && (
         <section className="search-results-section search-results-section--local">
           {(localLoading || localChannels.length > 0) && <>
           <div className="search-results-header">{t("localSearchChannels")}</div>
@@ -344,11 +364,11 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
           )}
           </>}
 
-          {(localLoading || videos.length > 0) && <div className="search-local-videos-section">
+          {(localLoading || shownVideos.length > 0) && <div className="search-local-videos-section">
           <div className="search-results-header">{t("localSearchVideos")}</div>
           {localLoading ? <SearchVideoResultsSkeleton count={3} /> : (
             <RevealList
-              items={videos}
+              items={shownVideos}
               listClassName="search-local-video-list"
               showMore={t("showMore")}
               showLess={t("showLess")}
@@ -411,9 +431,9 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
           <div className="search-results-header">
             {active.length === 1 ? active[0].label : t("searchExternalResults")}
           </div>
-          {ytLoading ? <SearchVideoResultsSkeleton count={4} /> : ytVideos.length === 0 ? null : (
+          {ytLoading ? <SearchVideoResultsSkeleton count={4} /> : shownYtVideos.length === 0 ? null : (
             <div className="search-local-video-list">
-              {ytVideos.map(({ provider, video, inLibrary }) => (
+              {shownYtVideos.map(({ provider, video, inLibrary }) => (
                 <VideoCard
                   key={`${provider.id}:${video.video_id}`}
                   video={video}

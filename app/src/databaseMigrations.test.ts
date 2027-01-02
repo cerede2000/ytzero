@@ -22,7 +22,7 @@ describe("cross-database schema migrations", () => {
     const database = new AsyncDatabaseClient("sqlite", ":memory:");
     await database.exec("CREATE TABLE users (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE user_channels (user_id INTEGER, channel_id TEXT)");
-    await database.exec("CREATE TABLE user_videos (user_id INTEGER, video_id TEXT)");
+    await database.exec("CREATE TABLE user_videos (user_id INTEGER, video_id TEXT, status TEXT, queued_at TEXT)");
     await database.exec("CREATE TABLE user_playlist_videos (playlist_id INTEGER, video_id TEXT, added_at TEXT)");
     await database.exec("CREATE TABLE user_playlists (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE user_followed_playlists (user_id INTEGER, playlist_id TEXT, PRIMARY KEY (user_id, playlist_id))");
@@ -116,6 +116,7 @@ describe("cross-database schema migrations", () => {
     const database = new AsyncDatabaseClient("sqlite", ":memory:");
     await database.exec("CREATE TABLE users (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE downloads (video_id TEXT PRIMARY KEY)");
+    await database.exec("CREATE TABLE user_videos (user_id INTEGER, video_id TEXT, status TEXT, queued_at TEXT)");
     await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY, channel_id TEXT, published_at TEXT, live_status TEXT, is_private INTEGER NOT NULL DEFAULT 0, is_unavailable INTEGER NOT NULL DEFAULT 0)");
     await database.exec("CREATE TABLE user_playlists (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE user_followed_playlists (user_id INTEGER, playlist_id TEXT, PRIMARY KEY (user_id, playlist_id))");
