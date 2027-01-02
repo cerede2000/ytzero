@@ -211,6 +211,14 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
 
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(true);
+  // Waiting/seeking shows the spinner only after a short delay, so micro-buffers do not flash it.
+  const bufferingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setBufferingDebounced = useCallback((show: boolean) => {
+    if (bufferingTimerRef.current) { clearTimeout(bufferingTimerRef.current); bufferingTimerRef.current = null; }
+    if (!show) { setBuffering(false); return; }
+    bufferingTimerRef.current = setTimeout(() => setBuffering(true), 150);
+  }, []);
+  useEffect(() => () => { if (bufferingTimerRef.current) clearTimeout(bufferingTimerRef.current); }, []);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
@@ -1046,8 +1054,9 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         onResize={(e) => setResolution(e.currentTarget.videoHeight || 0)}
         onPlay={() => { setPlaying(true); endedRef.current = false; showControls(); }}
         onPause={() => { setPlaying(false); setControlsVisible(true); }}
-        onWaiting={() => setBuffering(true)}
-        onPlaying={() => setBuffering(false)}
+        onWaiting={() => setBufferingDebounced(true)}
+        onSeeked={() => setBufferingDebounced(false)}
+        onPlaying={() => setBufferingDebounced(false)}
         onCanPlay={(e) => {
           switchingRef.current = false;
           setBuffering(false);

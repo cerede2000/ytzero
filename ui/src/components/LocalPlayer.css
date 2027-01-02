@@ -42,6 +42,11 @@
   color: rgba(255, 255, 255, 0.9);
   pointer-events: none;
   z-index: 1;
+  animation: lp-spinner-in 0.2s ease-out;
+}
+@keyframes lp-spinner-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .lp-big-play {
   position: absolute;

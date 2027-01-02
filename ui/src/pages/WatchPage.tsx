@@ -74,7 +74,7 @@ import WatchPlayerFeedback from "./WatchPlayerFeedback";
 import { useProfileAudioMode } from "../audioModePreference";
 import { useAppliedVideoCardActionConfig } from "../videoCardActionConfig";
 const TranscriptDialog = lazy(() => import("../components/TranscriptDialog"));
-const AudioModePlayer = lazy(() => import("../components/AudioModePlayer"));
+import AudioModePlayer from "../components/AudioModePlayer";
 // TV playback controls load only where the browser can use them: Google Cast
 // in Chromium on secure pages, AirPlay in Safari. Hidden until device testing
 // is finished; the server-side media tickets stay available.
@@ -326,20 +326,15 @@ export default function WatchPage() {
                   neither it nor fullscreen is lost when a playlist or queue advances. */}
               <div ref={ytWrapRef} className="watch-player-yt" hidden={!youtubeMounted} tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
               {audioActive && video ? (
-                <Suspense fallback={null}>
                   <AudioModePlayer
                     key={`${video.video_id}-${video.live_status}-audio-${sharedStartSeconds}`}
                     ref={playerRef}
-                    // A downloaded video plays its own file here too: the
-                    // track is in it, and asking YouTube for one it already
-                    // has is several seconds and a network it does not need.
                     playlistSrc={video.live_status === "live"
                       ? api.liveAudioUrl(video.video_id)
                       : playerKind === "local" ? "" : api.audioHlsUrl(video.video_id)}
                     progressiveSrc={video.live_status === "live"
                       ? undefined
                       : playerKind === "local" ? api.streamUrl(video.video_id) : api.audioUrl(video.video_id)}
-                    // A kept file has no remote source to re-resolve when it stalls.
                     retryRemoteSource={video.live_status === "live" || playerKind !== "local"}
                     live={video.live_status === "live"} videoId={video.video_id}
                     title={video.title} channelTitle={video.channel_title}
@@ -351,7 +346,6 @@ export default function WatchPage() {
                     onEnded={video.live_status === "live" ? undefined : handleEnded} onReload={reload}
                     onNext={canPlayNextVideo ? playNextVideo : undefined} onPrevious={canPlayPreviousVideo ? playPreviousVideo : undefined}
                   />
-                </Suspense>
               ) : (privateVideoNotice || membersOnlyNotice) && video ? (
                 <WatchRestrictedPlayer
                   kind={privateVideoNotice ? "private" : "members"}

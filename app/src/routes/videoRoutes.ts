@@ -494,7 +494,11 @@ api.get("/videos/:id", async (c) => {
     .get(c.req.param("id")) as VideoRow | null;
   if (!row) return c.json({ error: "not found" }, 404);
 
-  row = await refreshExternalWatchVideo(row, uid);
+  if (childHidesLive(uid)) {
+    row = await refreshExternalWatchVideo(row, uid);
+  } else if (row.external === 1 && !row.video_id.startsWith("local:")) {
+    refreshExternalWatchVideo(row, uid).catch(() => {});
+  }
   if (childHidesLive(uid) && (row.live_status === "live" || row.live_status === "upcoming")) {
     return c.json({ error: "live streams are disabled for this profile" }, 403);
   }
@@ -569,17 +573,19 @@ api.get("/videos/:id", async (c) => {
   }
 
   // Active profile's channel-level player overrides (NULL = use global).
-  const channelPlayerRow = await database.prepare(
-    "SELECT playback_speed, caption_mode, caption_language FROM user_channels WHERE user_id = ? AND channel_id = ?"
-  ).get(uid, row.channel_id) as { playback_speed: string | null; caption_mode: string | null; caption_language: string | null } | null;
+  const [channelPlayerRow, suggested, downloadsAllowed] = await Promise.all([
+    database.prepare(
+      "SELECT playback_speed, caption_mode, caption_language FROM user_channels WHERE user_id = ? AND channel_id = ?"
+    ).get(uid, row.channel_id) as Promise<{ playback_speed: string | null; caption_mode: string | null; caption_language: string | null } | null>,
+    suggestedVideos(uid, row.video_id),
+    // The same two flags search and /suggestions send, so the panel drawn on the
+    // first paint carries the same actions as the one that replaces it.
+    isChildUser(uid).then((child) => !child),
+  ]);
   (video as any).channel_playback_speed = channelPlayerRow?.playback_speed ?? null;
   (video as any).channel_caption_mode = channelPlayerRow?.caption_mode ?? null;
   (video as any).channel_caption_language = channelPlayerRow?.caption_language ?? null;
 
-  const suggested = await suggestedVideos(uid, row.video_id);
-  // The same two flags search and /suggestions send, so the panel drawn on the
-  // first paint carries the same actions as the one that replaces it.
-  const downloadsAllowed = !await isChildUser(uid);
   return c.json({
     video,
     related: await attachTags(uid, related),
