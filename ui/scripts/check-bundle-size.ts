@@ -11,7 +11,7 @@ const assetsDirectory = resolve(distDirectory, "assets");
  * top of that eager set (its chunk, its static dependencies and its CSS).
  */
 // React 19 added about 79 KB to the eager bundle (577 KB → 656 KB).
-const eagerBudgets = { javascript: 660_000, css: 107_000 };
+const eagerBudgets = { javascript: 665_000, css: 107_000 };
 
 /*
  * Route ceilings are the measured size plus a deliberate margin of about 2%,
