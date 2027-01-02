@@ -876,6 +876,13 @@ contains no token, digest, signing key or label.
   to allow autoplay is not stored either: only the viewer's own mute is kept in
   `localPlayerMuted`.
 
+- The optional control-bar buttons the viewer keeps on the direct player
+  (`player-toolbar` in browser `localStorage`: a JSON array of the shown buttons,
+  absent = all shown) are a machine-bound layout preference for this browser. It
+  is never written to profile settings or sent to the server, and is excluded
+  from portable and exact server-side backups; restoring a backup leaves it
+  unchanged.
+
 - Whether the live chat beside a stream is folded away (`ytzero.watch.liveChatCollapsed`
   in browser `localStorage`: `1` = folded, `0` or absent = shown) is a machine-bound
   layout preference for this screen. It is never written to profile settings or

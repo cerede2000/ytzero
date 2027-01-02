@@ -374,6 +374,7 @@ export default function WatchPage() {
                   transportLocked={watchTogetherTransportLocked}
                   startSeconds={playbackStartSeconds}
                   playbackRate={Number(speed)}
+                  onSpeedChange={(rate) => changeSpeed(String(rate))}
                   title={video.title}
                   channelTitle={video.channel_title}
                   artworkUrl={videoThumbnail(video.thumbnail)}
@@ -410,6 +411,7 @@ export default function WatchPage() {
                   transportLocked={watchTogetherTransportLocked}
                   startSeconds={playbackStartSeconds}
                   playbackRate={Number(speed)}
+                  onSpeedChange={(rate) => changeSpeed(String(rate))}
                   title={video.title}
                   channelTitle={video.channel_title}
                   artworkUrl={videoThumbnail(video.thumbnail)}

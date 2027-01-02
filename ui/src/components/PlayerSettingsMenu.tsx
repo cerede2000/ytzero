@@ -4,10 +4,13 @@ import { useI18n } from "../i18n";
 import type { AudioEnhanceMode } from "../playerAudioEnhanceMode";
 import { qualityLabel, type DirectAudioTrack, type DirectQuality } from "../playerQuality";
 import { SLEEP_TIMER_MINUTES, sleepMinutesLeft, type SleepTimerValue } from "../playerSleepTimer";
+import type { ToolbarButton } from "../playerToolbarPrefs";
 import { FloatingPopover, Menu, MenuHeader, MenuItem, ScrollArea, Switch } from "./ui";
 import "./PlayerSettingsMenu.css";
 
-type Panel = "main" | "quality" | "audio" | "sleep";
+const SPEED_PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+type Panel = "main" | "quality" | "audio" | "sleep" | "speed" | "toolbar";
 
 export interface PlayerSettingsMenuProps {
   /** Direct streams only: quality rows (one per resolution) the browser can play. */
@@ -26,6 +29,8 @@ export interface PlayerSettingsMenuProps {
     onSelect: (quality: DirectQuality | null) => void;
     onPreferAv1: (on: boolean) => void;
   };
+  /** Left out when the viewer cannot change the speed. */
+  speed?: { rate: number; onSelect: (rate: number) => void };
   /** Direct streams of videos with several audio languages. */
   audio?: {
     tracks: DirectAudioTrack[];
@@ -35,6 +40,12 @@ export interface PlayerSettingsMenuProps {
   /** Stable volume and Voice boost; left out when the sound cannot be processed. */
   enhance?: { mode: AudioEnhanceMode; onChange: (patch: Partial<AudioEnhanceMode>) => void };
   sleep: { endsAt: number | null; atEnd: boolean; onSet: (value: SleepTimerValue) => void };
+  /** Optional control-bar buttons the viewer can show or hide. */
+  toolbar?: {
+    visible: Set<ToolbarButton>;
+    buttons: ToolbarButton[];
+    onToggle: (btn: ToolbarButton) => void;
+  };
   /** Lets the player keep its controls on screen while the menu is open. */
   onOpenChange?: (open: boolean) => void;
 }
@@ -59,11 +70,11 @@ function RowEnd({ children, checked, chevron }: { children?: ReactNode; checked?
 }
 
 /**
- * The player's gear: Quality, Audio track, Sleep timer, Stable volume and Voice
- * boost. Opens upward, works in fullscreen, moves keyboard focus into the menu
+ * The player's gear: Quality, Speed, Audio track, Sleep timer, control-bar buttons,
+ * Stable volume and Voice boost. Opens upward, works in fullscreen, moves keyboard focus into the menu
  * and back to the gear on Escape or after a choice.
  */
-export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onOpenChange }: PlayerSettingsMenuProps) {
+export default function PlayerSettingsMenu({ quality, speed, audio, enhance, sleep, toolbar, onOpenChange }: PlayerSettingsMenuProps) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>("main");
@@ -111,6 +122,9 @@ export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onO
   };
   const selectedTrack = audio?.tracks.find((track) => track.id === audio.selected);
 
+  const currentRate = speed ? Math.round(speed.rate * 100) / 100 : 1;
+  const rateLabel = (rate: number) => rate === 1 ? t("playerSpeedNormal") : `${rate}×`;
+
   return (
     <div className="lp-sub-menu-wrap">
       <FloatingPopover
@@ -135,6 +149,11 @@ export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onO
                       {t("playerQuality")}
                     </MenuItem>
                   )}
+                  {speed && (
+                    <MenuItem onClick={() => setPanel("speed")} suffix={<RowEnd chevron>{rateLabel(currentRate)}</RowEnd>}>
+                      {t("playerSpeed")}
+                    </MenuItem>
+                  )}
                   {audio && (
                     <MenuItem onClick={() => setPanel("audio")} suffix={<RowEnd chevron>{selectedTrack ? languageName(selectedTrack.id, locale) : null}</RowEnd>}>
                       {t("playerAudioTrack")}
@@ -143,6 +162,11 @@ export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onO
                   <MenuItem onClick={() => setPanel("sleep")} suffix={<RowEnd chevron>{sleepValue}</RowEnd>}>
                     {t("playerSleepTimer")}
                   </MenuItem>
+                  {toolbar && (
+                    <MenuItem onClick={() => setPanel("toolbar")} suffix={<RowEnd chevron />}>
+                      {t("playerToolbar")}
+                    </MenuItem>
+                  )}
                 </Menu>
               </ScrollArea>
               {enhance && (
@@ -193,6 +217,20 @@ export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onO
               )}
             </>
           )}
+          {panel === "speed" && speed && (
+            <>
+              <MenuHeader onBack={() => setPanel("main")} backLabel={t("playerSettings")}>{t("playerSpeed")}</MenuHeader>
+              <ScrollArea className="lp-sub-menu-list-wrap" viewportClassName="lp-sub-menu-list">
+                <Menu>
+                  {SPEED_PRESETS.map((rate) => (
+                    <MenuItem key={rate} selected={rate === currentRate} onClick={() => choose(() => speed.onSelect(rate))} suffix={<RowEnd checked={rate === currentRate} />}>
+                      {rateLabel(rate)}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </ScrollArea>
+            </>
+          )}
           {panel === "audio" && audio && (
             <>
               <MenuHeader onBack={() => setPanel("main")} backLabel={t("playerSettings")}>{t("playerAudioTrack")}</MenuHeader>
@@ -205,6 +243,23 @@ export default function PlayerSettingsMenu({ quality, audio, enhance, sleep, onO
                   ))}
                 </Menu>
               </ScrollArea>
+            </>
+          )}
+          {panel === "toolbar" && toolbar && (
+            <>
+              <MenuHeader onBack={() => setPanel("main")} backLabel={t("playerSettings")}>{t("playerToolbar")}</MenuHeader>
+              <div className="lp-settings-switches">
+                {toolbar.buttons.map((button) => (
+                  <div key={button} className="lp-settings-switch">
+                    <span>{t(`playerToolbar_${button}`)}</span>
+                    <Switch
+                      checked={toolbar.visible.has(button)}
+                      onCheckedChange={() => toolbar.onToggle(button)}
+                      ariaLabel={t(`playerToolbar_${button}`)}
+                    />
+                  </div>
+                ))}
+              </div>
             </>
           )}
           {panel === "sleep" && (

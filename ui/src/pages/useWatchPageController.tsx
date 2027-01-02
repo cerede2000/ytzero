@@ -797,6 +797,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       watchedVisitRef.current = id;
       api.watch(id, routePlaybackQueue ?? undefined).catch(() => {});
     };
+    const isLocal = id.startsWith("local:");
+    const prefetchInfo = isLocal ? null : api.videoInfo(id).catch(() => null);
     api
       .video(id)
       .then((r) => {
@@ -808,10 +810,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
           setRelatedFromYoutube((r.related_external?.length ?? 0) > 0);
         }
         setRelatedPending(Boolean(r.related_pending));
-        // External video already in DB but its RSS siblings were cleared:
-        // refresh them in the background so the "related" panel refills.
         if (r.video.external && r.video.local_source !== 1 && r.related.length === 0) {
-          api.videoInfo(id, true)
+          (prefetchInfo ?? api.videoInfo(id, true))
             .then(() => api.video(id))
             .then((r2) => { if (!cancelled && suggestionsFor.current !== id) setRelated(withSuggestions(r2.related, r2.related_external, { allowed: r2.downloads_allowed, enabled: r2.downloads_enabled })); })
             .catch(() => {});
@@ -819,24 +819,20 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       })
       .catch((e: Error) => {
         if (cancelled) return;
-        if (isMissingVideoError(e) && !id.startsWith("local:")) {
+        if (isMissingVideoError(e) && !isLocal) {
           setMissingVideoId(id);
-          api.videoInfo(id)
+          (prefetchInfo ?? api.videoInfo(id))
             .then((r) => {
               if (cancelled) return;
-              setVideoInfo(r.info);
-              // Video was just inserted as external — fetch the full Video object
+              if (r) setVideoInfo(r.info);
               return api.video(id).then((full) => {
                 if (cancelled) return;
                 setVideo(full.video);
-                // The import has just created the row, so the visit has
-                // somewhere to point now.
                 recordVisit();
                 if (suggestionsFor.current !== id) setRelated(withSuggestions(full.related, full.related_external, { allowed: full.downloads_allowed, enabled: full.downloads_enabled }));
                 setRelatedPending(Boolean(full.related_pending));
                 setMissingVideoId(null);
                 setVideoInfo(null);
-                recordVisit();
               });
             })
             .catch(() => { if (!cancelled) setVideoUnavailable(true); });

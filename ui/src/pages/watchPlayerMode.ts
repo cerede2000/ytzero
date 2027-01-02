@@ -63,6 +63,7 @@ export function resolvePlayerKind(input: {
   // YouTube's "video unavailable" on screen for those few seconds tells the
   // viewer something that is not true: it is coming.
   if (input.iframeFallback && streamWouldTakeOver && !input.hasVideo) return "loading";
+  if (!input.hasVideo && streamWouldTakeOver && (input.defaultSource ?? "youtube") === "stream") return "loading";
   const canStream = input.hasVideo && streamWouldTakeOver;
   // A live broadcast has no stable local file. When streaming is on we play it in
   // the native player (via YouTube's own rolling HLS), which — unlike the iframe —

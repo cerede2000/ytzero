@@ -16,6 +16,7 @@ import { useSleepTimer } from "../playerSleepTimer";
 import { shouldUseNativeVideoHls } from "../videoHlsPolicy";
 import { isPlayerFullscreen, togglePlayerFullscreen } from "../playerFullscreen";
 import { suppressPlayerTooltips } from "../playerTooltips";
+import { loadToolbarPrefs, saveToolbarPrefs, TOOLBAR_BUTTONS, type ToolbarButton } from "../playerToolbarPrefs";
 import { stepPlaybackRate } from "../playbackSpeedStep";
 import { resolveShortcutBindings, shortcutActionMatches } from "../keyboardShortcuts";
 import { remoteNavigationOn } from "../remoteNavigationMode";
@@ -87,6 +88,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   poster?: string;
   startSeconds?: number;
   playbackRate?: number;
+  /** Offers the speed choice in the gear menu. */
+  onSpeedChange?: (speed: number) => void;
   autoplay?: boolean;
   /** Locks viewer-initiated play, pause, seek, and speed changes while still
    * allowing imperative room-sync commands through `LocalPlayerHandle`. */
@@ -146,6 +149,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   poster,
   startSeconds = 0,
   playbackRate = 1,
+  onSpeedChange,
   autoplay = true,
   transportLocked = false,
   title,
@@ -285,6 +289,15 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const transportLockedRef = useRef(false);
   transportLockedRef.current = Boolean(transportLocked);
   const [resolution, setResolution] = useState(0);
+  const [toolbarVisible, setToolbarVisible] = useState(() => loadToolbarPrefs());
+  const toggleToolbarButton = useCallback((btn: ToolbarButton) => {
+    setToolbarVisible((prev) => {
+      const next = new Set(prev);
+      if (next.has(btn)) next.delete(btn); else next.add(btn);
+      saveToolbarPrefs(next);
+      return next;
+    });
+  }, []);
   const [loopA, setLoopA] = useState<number | null>(null);
   const [loopB, setLoopB] = useState<number | null>(null);
 
@@ -1213,7 +1226,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             />
           </div>
           <span className="lp-time">{fmtTime(currentTime)} / {fmtTime(barDuration)}</span>
-          {resolution > 0 && <span className="lp-quality" title={t("playerQuality")}>{resolution}p</span>}
+          {toolbarVisible.has("quality") && resolution > 0 && <span className="lp-quality" title={t("playerQuality")}>{resolution}p</span>}
           <span className="lp-spacer" />
           {onExitStreaming && (
             <>
@@ -1229,20 +1242,22 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
               <ArrowDownToLine size={19} />
             </button>
           )}
-          <SubtitlePicker
-            videoId={videoId}
-            available={availableSubs}
-            selectedLanguage={subLang}
-            preferredLanguages={preferredSubtitleLanguages}
-            loadingLanguage={subLoading}
-            errorLanguage={subError}
-            downloaded={downloaded}
-            refreshing={subRefreshing}
-            refreshError={subRefreshError}
-            onRefresh={subtitleCatalog ? undefined : refreshSubtitles}
-            onSelect={pickSubLang}
-            onToggle={toggleSubtitles}
-          />
+          {toolbarVisible.has("subtitles") && (
+            <SubtitlePicker
+              videoId={videoId}
+              available={availableSubs}
+              selectedLanguage={subLang}
+              preferredLanguages={preferredSubtitleLanguages}
+              loadingLanguage={subLoading}
+              errorLanguage={subError}
+              downloaded={downloaded}
+              refreshing={subRefreshing}
+              refreshError={subRefreshError}
+              onRefresh={subtitleCatalog ? undefined : refreshSubtitles}
+              onSelect={pickSubLang}
+              onToggle={toggleSubtitles}
+            />
+          )}
           <Suspense fallback={<div className="lp-sub-menu-wrap"><button type="button" className="lp-btn lp-settings-trigger" aria-label={t("playerSettings")} aria-disabled="true"><Settings size={19} /></button></div>}>
           <PlayerSettingsMenu
             quality={sabr.menu?.quality ?? (directStream ? {
@@ -1256,6 +1271,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
               onSelect: (quality) => streamChoice.choose({ quality: quality?.id ?? null }),
               onPreferAv1: streamChoice.setPreferAv1,
             } : undefined)}
+            speed={onSpeedChange && !transportLocked ? { rate: playbackRate, onSelect: onSpeedChange } : undefined}
             audio={sabr.menu ? sabr.menu.audio : directStream && streamChoice.options && streamChoice.options.audioTracks.length > 1 ? {
               tracks: streamChoice.options.audioTracks,
               selected: activeAudioTrack(streamChoice.options, streamChoice.choice),
@@ -1263,23 +1279,28 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             } : undefined}
             enhance={audioEnhanceAvailable ? { mode: enhanceMode, onChange: changeEnhanceMode } : undefined}
             sleep={{ endsAt: sleepEndsAt, atEnd: sleepAtEnd, onSet: setSleep }}
+            toolbar={{ visible: toolbarVisible, buttons: TOOLBAR_BUTTONS, onToggle: toggleToolbarButton }}
             onOpenChange={(open) => { menuOpenRef.current = open; showControls(); }}
           />
           </Suspense>
-          <button className="lp-btn" onClick={() => void takeScreenshot()} aria-label={`${t("playerScreenshot")} (S)`} disabled={buffering}>
-            <Camera size={19} />
-          </button>
-          <button
-            className={`lp-btn lp-loop-btn${loopA !== null ? " lp-loop-active" : ""}`}
-            onClick={cycleLoop}
-            aria-label={loopLabel}
-            title={loopLabel}
-            disabled={transportLocked}
-          >
-            <Repeat size={18} />
-            {loopA !== null && <span className="lp-loop-label">{loopB !== null ? "A→B" : "A"}</span>}
-          </button>
-          {onToggleCinema && (
+          {toolbarVisible.has("screenshot") && (
+            <button className="lp-btn" onClick={() => void takeScreenshot()} aria-label={`${t("playerScreenshot")} (S)`} disabled={buffering}>
+              <Camera size={19} />
+            </button>
+          )}
+          {toolbarVisible.has("loop") && (
+            <button
+              className={`lp-btn lp-loop-btn${loopA !== null ? " lp-loop-active" : ""}`}
+              onClick={cycleLoop}
+              aria-label={loopLabel}
+              title={loopLabel}
+              disabled={transportLocked}
+            >
+              <Repeat size={18} />
+              {loopA !== null && <span className="lp-loop-label">{loopB !== null ? "A→B" : "A"}</span>}
+            </button>
+          )}
+          {toolbarVisible.has("cinema") && onToggleCinema && (
             <button
               className={`lp-btn${cinemaMode ? " active" : ""}`}
               onClick={onToggleCinema}
@@ -1289,9 +1310,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
               <Clapperboard size={19} />
             </button>
           )}
-          <button className="lp-btn" onClick={togglePip} aria-label={t("playerPip")}>
-            <PictureInPicture2 size={19} />
-          </button>
+          {toolbarVisible.has("pip") && (
+            <button className="lp-btn" onClick={togglePip} aria-label={t("playerPip")}>
+              <PictureInPicture2 size={19} />
+            </button>
+          )}
           <button className="lp-btn" onClick={toggleFullscreen} aria-label={t("playerFullscreen")}>
             {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
           </button>
