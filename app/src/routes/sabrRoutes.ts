@@ -113,6 +113,7 @@ export function registerSabrRoutes(
     const url = new URL(context.req.url);
     const videoItag = url.searchParams.get("videoItag") ?? "";
     const audioItag = url.searchParams.get("audioItag") ?? "";
+    if (!/^\d+$/.test(videoItag) || !/^\d+$/.test(audioItag)) return context.json({ error: "invalid itag" }, 400);
     return forward(context, `/api/download/video?v=${videoId}&videoItag=${videoItag}&audioItag=${audioItag}`, { timeoutMs: 660_000 });
   });
 

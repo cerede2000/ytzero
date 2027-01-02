@@ -25,6 +25,7 @@ import { createPublicShareRouter } from "./routes/publicShareRoutes";
 import { registerInvidiousCompat } from "./compat/invidious";
 import { startLocalDiscovery } from "./localDiscovery";
 import { sabrSupervisor } from "./sabr/supervisor";
+import { startYouTubeOAuthRefresh } from "./youtubeOAuthTV";
 
 if (environmentAuthMethod() && !environmentAuthPasswordConfigured()) {
   log.error("auth.environment_password_missing", {
@@ -121,6 +122,7 @@ if (mode.backgroundTasks) {
   runAsBackgroundYouTubeTraffic(startScheduler);
   await runAsBackgroundYouTubeTraffic(startDownloader);
   scheduleTubeArchivistSync(true);
+  startYouTubeOAuthRefresh();
 } else {
   log.info("scheduler.disabled", { variable: "YTZERO_BACKGROUND_TASKS", database: databaseConfig.engine });
 }

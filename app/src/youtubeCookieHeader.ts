@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { downloadCookiesConfigured, downloadCookiesFile } from "./downloadConfig";
+import { getOAuthBearerToken } from "./youtubeOAuthTV";
 
 /**
  * A profile's YouTube cookies, written the way a browser sends them.
@@ -40,4 +41,12 @@ export function youtubeCookieHeader(userId: number): string | null {
   } catch {
     return null;
   }
+}
+
+/** How a profile can identify itself to YouTube: its TV sign-in first, else its cookie jar. */
+export async function youtubeAuthHeader(userId: number): Promise<{ type: "cookie" | "bearer"; value: string } | null> {
+  const token = await getOAuthBearerToken(userId);
+  if (token) return { type: "bearer", value: token };
+  const cookie = youtubeCookieHeader(userId);
+  return cookie ? { type: "cookie", value: cookie } : null;
 }

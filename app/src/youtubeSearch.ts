@@ -260,17 +260,18 @@ const SEARCH_CONTINUATION_ENDPOINT = "https://www.youtube.com/youtubei/v1/search
  * account is that account's, and lending it hands one person's viewing habits
  * to whoever searches next — the rule the panel already follows.
  */
-function searchHeaders(cookieHeader: string | null, language: PanelLanguage): Record<string, string> {
-  if (!cookieHeader) return fetchHeaders(language);
-  const sapisid = sapisidFrom(cookieHeader);
+type SearchAuth = { type: "cookie" | "bearer"; value: string };
+
+function searchHeaders(auth: SearchAuth | null, language: PanelLanguage): Record<string, string> {
+  if (!auth) return fetchHeaders(language);
+  if (auth.type === "bearer") {
+    return { ...fetchHeaders(language), Authorization: `Bearer ${auth.value}`, Origin: "https://www.youtube.com", "X-Origin": "https://www.youtube.com" };
+  }
+  const sapisid = sapisidFrom(auth.value);
   if (!sapisid) return fetchHeaders(language);
   return {
     ...fetchHeaders(language),
-    // The jar carries YouTube's own language preference, and that preference
-    // outranks both the header above and the `hl` in the body. Asked with a jar
-    // exported from an English browser, a French instance was answered in
-    // English until this line was here.
-    ...languageHeaders(cookieHeader, language),
+    ...languageHeaders(auth.value, language),
     Authorization: sapisidHash(sapisid, "https://www.youtube.com", Date.now()),
     Origin: "https://www.youtube.com",
     "X-Origin": "https://www.youtube.com",
@@ -321,7 +322,7 @@ interface SearchWalk {
   barren: number;
   config: { apiKey: string; clientVersion: string } | null;
   /** Kept for the continuations, which must be asked by whoever began the walk. */
-  cookieHeader: string | null;
+  auth: SearchAuth | null;
   /** Whose jar the walk runs on, so its answers are written back to it. */
   readerId: number | null;
 }
@@ -333,18 +334,18 @@ const WALKS_MAX = 40;
 
 async function beginWalk(
   query: string,
-  cookieHeader: string | null,
+  auth: SearchAuth | null,
   readerId: number | null,
   language: PanelLanguage,
 ): Promise<SearchWalk> {
   const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
   const response = await fetch(url, {
-    headers: searchHeaders(cookieHeader, language),
+    headers: searchHeaders(auth, language),
   });
   // Named rather than guessed at: a challenge page parses as no data at all,
   // and "layout change" is the wrong thing to tell somebody who is throttled.
   // Asked as a reader, the answer is also written back to that reader's jar.
-  const html = readerId === null
+  const html = readerId === null || auth?.type !== "cookie"
     ? await readYouTubeResponse(response, "YouTube search failed")
     : await readYouTubeResponseWithCookies(response, "YouTube search failed", readerId, url);
   const data = extractInitialData(html);
@@ -360,7 +361,7 @@ async function beginWalk(
     token: config ? searchContinuationToken(data) : null,
     barren: 0,
     config,
-    cookieHeader,
+    auth,
     readerId,
   };
   absorb(walk, data);
@@ -385,7 +386,7 @@ function absorb(walk: SearchWalk, page: any): void {
  */
 function endWalk(walk: SearchWalk, reason: string, detail: Record<string, unknown> = {}): void {
   walk.token = null;
-  log.info("youtube.search_walk_ended", { reason, gathered: walk.results.length, signedIn: Boolean(walk.cookieHeader), ...detail });
+  log.info("youtube.search_walk_ended", { reason, gathered: walk.results.length, signedIn: Boolean(walk.auth), ...detail });
 }
 
 async function stepWalk(walk: SearchWalk): Promise<boolean> {
@@ -393,13 +394,13 @@ async function stepWalk(walk: SearchWalk): Promise<boolean> {
   try {
     const response = await fetch(`${SEARCH_CONTINUATION_ENDPOINT}?prettyPrint=false&key=${encodeURIComponent(walk.config.apiKey)}`, {
       method: "POST",
-      headers: { ...searchHeaders(walk.cookieHeader, walk.language), "Content-Type": "application/json", Origin: "https://www.youtube.com" },
+      headers: { ...searchHeaders(walk.auth, walk.language), "Content-Type": "application/json", Origin: "https://www.youtube.com" },
       body: JSON.stringify({
         context: { client: searchClient(walk.config.clientVersion, walk.language) },
         continuation: walk.token,
       }),
     });
-    if (walk.readerId !== null) refreshYouTubeResponseCookies(response, walk.readerId, response.url);
+    if (walk.readerId !== null && walk.auth?.type === "cookie") refreshYouTubeResponseCookies(response, walk.readerId, response.url);
     if (!response.ok) {
       endWalk(walk, "refused", { status: response.status });
       return false;
@@ -445,13 +446,13 @@ async function stepWalk(walk: SearchWalk): Promise<boolean> {
 async function searchDeeper(
   query: string,
   wanted: number,
-  reader: { id: number; cookieHeader: string | null } | null = null,
+  reader: { id: number; auth: SearchAuth } | null = null,
   language: PanelLanguage = countLanguage(),
 ): Promise<{ results: SearchResult[]; channels: ChannelSearchResult[]; more: boolean }> {
-  const key = walkKey(query, reader?.cookieHeader ? reader.id : null, language);
+  const key = walkKey(query, reader ? reader.id : null, language);
   let walk = walks.get(key);
   if (!walk || Date.now() - walk.at > SEARCH_TTL) {
-    walk = await beginWalk(query, reader?.cookieHeader ?? null, reader?.cookieHeader ? reader.id : null, language);
+    walk = await beginWalk(query, reader?.auth ?? null, reader ? reader.id : null, language);
     if (walks.size >= WALKS_MAX) walks.clear();
     walks.set(key, walk);
   }

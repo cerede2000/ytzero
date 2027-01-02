@@ -31,6 +31,7 @@ import { registerInvidiousAccessRoutes } from "./compat/invidious/accessRoutes";
 import { registerSocialRoutes } from "./routes/socialRoutes";
 import { registerSocialWatchPartyRoutes } from "./routes/socialWatchPartyRoutes";
 import { registerTagRoutes } from "./routes/tagRoutes";
+import { registerYouTubeOAuthRoutes } from "./routes/youtubeOAuthRoutes";
 import { registerPluginRoutes } from "./routes/pluginRoutes";
 import { registerAuthRoutes } from "./routes/authRoutes";
 import { registerProfileRoutes } from "./routes/profileRoutes";
@@ -449,6 +450,7 @@ registerVideoActionRoutes(api, currentUserId);
 registerPlaybackRoutes(api, currentUserId);
 registerNativePlaybackRoutes(api, currentUserId);
 registerSabrRoutes(api, currentUserId);
+registerYouTubeOAuthRoutes(api, currentUserId);
 
 registerHistoryRoutes(api, { currentUserId, attachTags });
 registerBookmarkRoutes(api, { currentUserId, attachTags });

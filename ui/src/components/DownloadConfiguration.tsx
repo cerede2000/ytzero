@@ -3,6 +3,7 @@ import { FileText, FolderUp, Info, RotateCw, Trash2 } from "lucide-react";
 import { api, type DownloadConfigResponse, type DownloadCookieHealth, type DownloadSettingDef, type DownloadSettingValue } from "../api";
 import { useI18n } from "../i18n";
 import { Alert, Badge, Button, Chip, Dialog, FileDropzone, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingsSection, Slider, Switch, Textarea } from "./ui";
+import YouTubeOAuthSetting from "./settings/YouTubeOAuthSetting";
 import "./DownloadConfiguration.css";
 
 const SECTION_KEYS = {
@@ -193,6 +194,7 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
       <div className="dl-cookie-actions"><Button disabled={uploading} onClick={() => setPasteOpen((value) => !value)} leadingIcon={<FileText />}>{t("Paste instead")}</Button>{cookies && <Button variant="danger" onClick={() => api.removeDownloadCookies().then((result) => { setCookies(result.configured); setCookieHealth(result); })} leadingIcon={<Trash2 />}>{t("Remove")}</Button>}</div>
       {pasteOpen && <div className="dl-cookie-paste"><Textarea value={pastedCookies} onChange={(event) => setPastedCookies(event.target.value)} placeholder="# Netscape HTTP Cookie File" /><Button variant="primary" disabled={!pastedCookies.trim() || uploading} onClick={() => void uploadCookies(new File([pastedCookies], "cookies.txt", {type:"text/plain"}))}>{t("Save cookies")}</Button></div>}
     </SettingsSection>
+    <YouTubeOAuthSetting />
     {section(t("Experimental"), t("Features that may require additional tools or have compatibility limits."), SECTION_KEYS.advanced)}
     </fieldset>
     <Dialog

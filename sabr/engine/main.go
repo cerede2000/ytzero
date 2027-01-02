@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"sync"
@@ -53,6 +54,9 @@ func newServer(tokenURL string, out io.Writer) *Server {
 		log.Info("sabr_first_round", "videoId", videoID, "round", t.Round, "reused", t.Reused, "connMs", t.ConnMs, "tlsMs", t.TLSMs, "firstByteMs", t.FirstByteMs,
 			"doneMs", t.DoneMs, "media", t.Media, "backoffMs", t.BackoffMs, "reload", t.Reload, "fallback", t.Fallback)
 	})
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		log.Warn("ffmpeg not found, download endpoints will fail")
+	}
 	return s
 }
 

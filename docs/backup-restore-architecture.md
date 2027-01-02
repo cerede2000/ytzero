@@ -805,6 +805,14 @@ contains no token, digest, signing key or label.
 
 ### Secrets and machine-bound data — excluded in v1
 
+- The YouTube TV sign-in of a profile (`youtube_oauth_access_token`,
+  `youtube_oauth_refresh_token`, `youtube_oauth_expires_at`,
+  `youtube_oauth_email`, `youtube_oauth_channel_name` and
+  `youtube_oauth_channel_thumb` in `user_settings`) is a **secret** with its
+  account identity. The keys are not registered settings, so neither the
+  settings API nor any portable backup lists them; like download cookies they
+  survive only an exact instance backup. The pending device code is transient
+  and kept in memory. No adapter or archive version changes.
 - Apple TV profile linking is machine-bound device configuration, never a
   server profile setting. `ytzero.tv.system-profiles-enabled.v1` is a default-off
   device switch in Expo SecureStore's user-independent tvOS Keychain.

@@ -81,10 +81,12 @@ func (sb *sponsorBlock) segments(ctx context.Context, id string) sponsorResult {
 		sb.remember(id, segs)
 		done <- sponsorResult{segments: segs, available: true}
 	}()
+	timer := time.NewTimer(sponsorWait)
+	defer timer.Stop()
 	select {
 	case r := <-done:
 		return r
-	case <-time.After(sponsorWait):
+	case <-timer.C:
 		return sponsorResult{segments: []sponsorSegment{}}
 	case <-ctx.Done():
 		return sponsorResult{segments: []sponsorSegment{}}

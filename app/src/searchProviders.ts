@@ -1,7 +1,7 @@
 import { searchDailymotionAll, type DailymotionChannel, type DailymotionVideo } from "./dailymotion";
 import { SEARCH_PROVIDERS, type SearchProviderDescription } from "./searchProviderCatalog";
 import { log } from "./logger";
-import { youtubeCookieHeader } from "./youtubeCookieHeader";
+import { youtubeAuthHeader } from "./youtubeCookieHeader";
 import { searchDeeper, searchYouTube, type ChannelSearchResult, type SearchResult } from "./youtube";
 import type { PanelLanguage } from "./relatedVideoText";
 
@@ -113,7 +113,7 @@ export async function searchAcrossProviders(
    */
   language: PanelLanguage = "en",
 ): Promise<{ found: Record<string, ProviderSearch>; failed: string[] }> {
-  const jar = reader ? youtubeCookieHeader(reader) : null;
+  const auth = reader ? await youtubeAuthHeader(reader) : null;
   const per = providerCeiling();
   const upTo = Math.max(1, Math.trunc(page)) * per;
   const from = upTo - per;
@@ -121,10 +121,10 @@ export async function searchAcrossProviders(
   const failed: string[] = [];
   await Promise.all(providers.map(async (provider) => {
     try {
-      found[provider.id] = await runProvider(provider.id, query, from, upTo, reader && jar
+      found[provider.id] = await runProvider(provider.id, query, from, upTo, reader && auth
         // The search writes back what its answers rotated, through the jar
         // module, the way every other signed-in request does.
-        ? { id: reader, cookieHeader: jar }
+        ? { id: reader, auth }
         : null, language);
     } catch (error) {
       // Named, because a provider that answers nothing and a provider that was
@@ -136,12 +136,14 @@ export async function searchAcrossProviders(
   return { found, failed };
 }
 
+export type SearchAuth = { type: "cookie" | "bearer"; value: string };
+
 async function runProvider(
   id: string,
   query: string,
   from: number,
   upTo: number,
-  reader: { id: number; cookieHeader: string } | null,
+  reader: { id: number; auth: SearchAuth } | null,
   language: PanelLanguage,
 ): Promise<ProviderSearch> {
   if (id === "youtube") {

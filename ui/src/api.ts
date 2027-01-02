@@ -278,6 +278,12 @@ export const api = {
   setSocialCommentLike: (id: string, liked: boolean) =>
     http<{ comment: SocialComment }>(`/social/comments/${id}/like`, { method: liked ? "PUT" : "DELETE", body: liked ? "{}" : undefined }),
   ...createSocialWatchPartyApi(http),
+  youtubeOAuth: {
+    start: () => http<{ status: string; userCode?: string; verificationUrl?: string; expiresAt?: number }>("/youtube-oauth/start", { method: "POST" }),
+    poll: () => http<{ status: string; email?: string; channelName?: string }>("/youtube-oauth/poll", { method: "POST" }),
+    status: () => http<{ connected: boolean; email?: string; channelName?: string; channelThumb?: string }>("/youtube-oauth/status"),
+    disconnect: () => http<{ status: string }>("/youtube-oauth/disconnect", { method: "POST" }),
+  },
   downloadCookies: () => http<DownloadCookieHealth>("/downloads/cookies"),
   uploadDownloadCookies: (file: File) => {
     const fd = new FormData();
