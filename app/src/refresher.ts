@@ -478,7 +478,7 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
 
   // Duration is a free, authoritative negative Shorts signal. Populate it
   // before asking the Shorts route so ordinary long videos never hit YouTube.
-  await enrich("shorts_backfill", () => backfillShorts(feed.videos.map((v) => v.videoId)));
+  await enrich("shorts_backfill", async () => { await backfillShorts(feed.videos.map((v) => v.videoId)); });
 
   if (feed.channelTitle) {
     await database.prepare(

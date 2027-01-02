@@ -376,6 +376,8 @@ export const pl: Locale = {
     defaultPlayerHint: "Jak otwierają się filmy. YouTube używa wbudowanego odtwarzacza i przechodzi na stream bezpośredni tylko gdy osadzanie jest zablokowane; Stream bezpośredni odtwarza 360/720 z opcją pobrania.",
     defaultPlayerYouTube: "YouTube (osadzony)",
     defaultPlayerStream: "Stream bezpośredni",
+    defaultPlayerSabr: "SABR (TypeType)",
+    defaultPlayerSabrHint: "SABR wykorzystuje adaptacyjny protokół strumieniowania YouTube do odtwarzania w pełnej jakości.",
     playerAudioModeExit: "Wideo",
     playerAudioModeError: "Dźwięk niedostępny dla tego filmu.",
     playerAudioModeRetry: "Spróbuj ponownie",

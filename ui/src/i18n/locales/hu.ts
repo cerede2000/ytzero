@@ -29,6 +29,8 @@ export const hu: Locale = {
     defaultPlayer: "Alapértelmezett lejátszó",
     defaultPlayerHint: "Hogyan nyíljanak meg a videók. A YouTube a beágyazott lejátszót használja, és csak akkor vált közvetlen adatfolyamra, ha a beágyazás le van tiltva; a Közvetlen adatfolyam egy 360/720-as adatfolyamot játszik le, amelyet letöltéssel fejleszthetsz.",
     defaultPlayerStream: "Közvetlen adatfolyam",
+    defaultPlayerSabr: "SABR (TypeType)",
+    defaultPlayerSabrHint: "A SABR a YouTube adaptív streaming protokollját használja a teljes minőségű lejátszáshoz.",
     defaultPlayerYouTube: "YouTube (beágyazott)",
     playerStayInStream: "Maradás az adatfolyamnál (letöltés nélkül)",
     playerUpgradeHd: "Legjobb minőség letöltése",

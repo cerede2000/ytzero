@@ -136,22 +136,14 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
   {
     // Was a toggle: stored 0 and 1 keep their meaning as "off" and "one video".
     key: "prefetch_next_playlist_video",
-    type: “slider”,
-    label: { en: “Pre-download upcoming videos”, pl: “Pobieraj kolejne filmy z wyprzedzeniem”, de: “Kommende Videos vorab herunterladen”, fr: “Pré-télécharger les vidéos suivantes” },
+    type: "slider",
+    label: { en: "Pre-download upcoming videos", pl: "Pobieraj kolejne filmy z wyprzedzeniem", de: "Kommende Videos vorab herunterladen" },
     description: {
-      en: “While you watch a playlist or Watch later, queues this many of the next videos for download. Set to 0 to turn it off.”,
-      pl: “Podczas oglądania playlisty lub listy „Do obejrzenia” dodaje do pobierania tyle kolejnych filmów. Ustaw 0, aby wyłączyć.”,
-      de: “Merkt beim Ansehen einer Playlist oder von „Später ansehen” so viele der nächsten Videos zum Download vor. 0 schaltet dies aus.”,
-      fr: “Pendant la lecture d'une playlist ou de À regarder plus tard, met en file ce nombre de vidéos suivantes. 0 pour désactiver.”,
+      en: "While you watch a playlist or Watch later, queues this many of the next videos for download. Set to 0 to turn it off.",
+      pl: "Podczas oglądania playlisty lub listy „Do obejrzenia” dodaje do pobierania tyle kolejnych filmów. Ustaw 0, aby wyłączyć.",
+      de: "Merkt beim Ansehen einer Playlist oder von „Später ansehen“ so viele der nächsten Videos zum Download vor. 0 schaltet dies aus.",
     },
     min: 0, max: DOWNLOAD_PREFETCH_MAX, step: 1,
-    type: "toggle",
-    label: { en: "Pre-download the next playlist video", pl: "Pobieraj następny film z playlisty z wyprzedzeniem", de: "Nächstes Playlist-Video vorab herunterladen" },
-    description: {
-      en: "While a playlist video is playing, queue only the next video for download.",
-      pl: "Podczas oglądania filmu z playlisty dodaje do pobierania tylko następny film.",
-      de: "Während ein Playlist-Video läuft, wird nur das nächste Video zum Download vorgemerkt.",
-    },
     defaultValue: DL_DEFAULTS.prefetch_next_playlist_video,
   },
   {

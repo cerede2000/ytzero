@@ -20,7 +20,6 @@ import { Button, ButtonLink, Divider, EmptyState, IconButton, RevealRegion } fro
 import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
 import { filterChannelsByTags, matchesAnyTag } from "./feedChannelFilter";
-import { filterChannelsByTags } from "./feedChannelFilter";
 import { videoFromDailymotion } from "../dailymotionCards";
 import { mergeByRank, providerPath, type SearchProviderDescription } from "../searchProviderTypes";
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
@@ -464,9 +463,6 @@ export default function FeedPage({
   // Selected tags narrow the shelf the same way they narrow the feed.
   const continueVideos = inProgress.filter((video) =>
     matchesAnyTag(video.tags, selectedTags) && !(keepWatchedInFeed && feedIds.has(video.video_id)));
-  const continueVideos = keepWatchedInFeed
-    ? inProgress.filter((video) => !feedIds.has(video.video_id))
-    : inProgress;
   /*
    * One shelf, two origins, merged by rank.
    *

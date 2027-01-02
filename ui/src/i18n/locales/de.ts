@@ -376,6 +376,8 @@ export const de: Locale = {
     defaultPlayerHint: "Wie Videos geöffnet werden. YouTube nutzt den eingebetteten Player und wechselt nur bei gesperrtem Einbetten zum Direkt-Stream; Direkt-Stream spielt einen 360/720-Stream, den du per Download aufwerten kannst.",
     defaultPlayerYouTube: "YouTube (Embed)",
     defaultPlayerStream: "Direkt-Stream",
+    defaultPlayerSabr: "SABR (TypeType)",
+    defaultPlayerSabrHint: "SABR nutzt YouTubes adaptives Streaming-Protokoll für Wiedergabe in voller Qualität.",
     playerAudioModeExit: "Video",
     playerAudioModeError: "Audio ist für dieses Video nicht verfügbar.",
     playerAudioModeRetry: "Erneut versuchen",

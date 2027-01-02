@@ -699,7 +699,14 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     [advancedNeighbours, pagePreviousTrack?.videoId],
   );
 
-  usePlaylistDownloadPrefetch({ enabled: prefetchNextPlaylistVideo, playlistId, routeNextVideoId: nextPlaylistVideo?.videoId, queue: playbackQueue, queueNextVideoId: prefetchedQueueVideo?.video_id });
+  usePlaylistDownloadPrefetch({
+    count: settings ? prefetchCount : 0,
+    currentVideoId: id,
+    direction: queueDirection,
+    playlistId,
+    routeUpcomingIds: playlistIndex >= 0 ? playlistVideos.slice(playlistIndex + 1, playlistIndex + 1 + prefetchCount).map((video) => video.videoId) : [],
+    queue: playbackQueue,
+  });
 
   useEffect(() => {
     const container = playlistItemsRef.current;

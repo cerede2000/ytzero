@@ -29,6 +29,8 @@ export const fr: Locale = {
     "defaultPlayer": "Lecteur par défaut",
     "defaultPlayerHint": "Comment les vidéos s'ouvrent. YouTube utilise le lecteur intégré et ne bascule vers le flux direct que si l'intégration est bloquée ; Flux direct lit un flux 360/720 que vous pouvez améliorer par un téléchargement.",
     "defaultPlayerStream": "Flux direct",
+    defaultPlayerSabr: "SABR (TypeType)",
+    defaultPlayerSabrHint: "SABR utilise le protocole de streaming adaptatif YouTube pour une lecture en pleine qualité.",
     "defaultPlayerYouTube": "YouTube (intégré)",
     "playerStayInStream": "Rester en streaming (sans téléchargement)",
     "playerUpgradeHd": "Télécharger en meilleure qualité",

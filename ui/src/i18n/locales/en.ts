@@ -376,6 +376,8 @@ export const en = {
     defaultPlayerHint: "How videos open. YouTube uses the embedded player and only drops to the direct stream when embedding is blocked; Direct stream plays a 360/720 stream you can upgrade with a download.",
     defaultPlayerYouTube: "YouTube (embed)",
     defaultPlayerStream: "Direct stream",
+    defaultPlayerSabr: "SABR (TypeType)",
+    defaultPlayerSabrHint: "SABR uses YouTube's adaptive streaming protocol for full-quality playback.",
     playerAudioModeExit: "Video",
     playerAudioModeError: "Audio isn't available for this video.",
     playerAudioModeRetry: "Try again",
