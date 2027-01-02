@@ -466,8 +466,7 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
       setAudioPosition(0);
       try { navigator.mediaSession.playbackState = "none"; } catch {}
     });
-    setHandler("nexttrack", onNext ?? null);
-    setHandler("previoustrack", onPrevious ?? null);
+    // nexttrack/previoustrack already registered above with lock-screen logic.
     // Registration re-runs while the element keeps playing; the session is only
     // restated from the element here, never declared over (see the unmount
     // effect below), or Android drops the lock-screen controls mid-playback.

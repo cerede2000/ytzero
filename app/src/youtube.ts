@@ -1496,3 +1496,14 @@ export function parseTakeoutCsv(content: string): { channelId: string; title: st
   }
   return result;
 }
+
+// Periodic eviction of module-level TTL caches to bound memory growth.
+const SWEEP_INTERVAL = 5 * 60_000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of aboutCache) if (now - v.at >= ABOUT_TTL) aboutCache.delete(k);
+  for (const [k, v] of playlistCache) if (now - v.at >= ABOUT_TTL) playlistCache.delete(k);
+  for (const [k, v] of playlistFeedCache) if (now - v.at >= ABOUT_TTL) playlistFeedCache.delete(k);
+  for (const [k, v] of playlistVideosCache) if (now - v.at >= ABOUT_TTL) playlistVideosCache.delete(k);
+  for (const [k, v] of chaptersCache) if (now - v.at >= CHAPTERS_TTL) chaptersCache.delete(k);
+}, SWEEP_INTERVAL).unref();

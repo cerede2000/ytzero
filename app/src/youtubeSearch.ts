@@ -83,6 +83,7 @@ export function createYoutubeSearch(dependencies: YoutubeSearchDependencies) {
 
 const searchCache = new Map<string, { at: number; data: { results: SearchResult[]; channels: ChannelSearchResult[] } }>();
 const SEARCH_TTL = 5 * 60_000;
+const SEARCH_CACHE_MAX = 500;
 
 /** Flatten every text part across a lockup's metadata rows. */
 function lockupMetadataParts(vm: any): any[] {
@@ -493,6 +494,7 @@ async function searchYouTube(query: string, language: PanelLanguage = countLangu
   }
 
   const result = { results: results.slice(0, 20), channels: channels.slice(0, 10) };
+  if (searchCache.size > SEARCH_CACHE_MAX) searchCache.clear();
   searchCache.set(cacheKey, { at: Date.now(), data: result });
   return result;
 }

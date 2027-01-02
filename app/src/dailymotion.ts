@@ -755,3 +755,10 @@ export function reSignSegmentUrl(segmentUrl: string, freshStreamUrl: string): st
   const rebuilt = segmentUrl.replace(signature, fresh);
   return rebuilt === segmentUrl ? null : rebuilt;
 }
+
+// Periodic eviction of resolved sources to bound memory growth.
+const SWEEP_INTERVAL = 5 * 60_000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of sourceCache) if (v.expiresAt <= now) sourceCache.delete(k);
+}, SWEEP_INTERVAL).unref();
